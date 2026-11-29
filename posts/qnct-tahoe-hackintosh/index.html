@@ -103,12 +103,30 @@
               <figcaption>现场照片。U 盘安装入口和内盘续装入口同时存在。</figcaption>
             </figure>
 
-            <p>我先保留了已经写入的内容。从安装 U 盘进终端看，内置盘已经有 <code>Preboot</code>、<code>Recovery</code> 和约 20.7 GB 的安装数据。接着把 OpenCore 换成 DEBUG，检查 BIOS。调整 BIOS 后，同一个续装入口终于出现进度条，后来进入设置助理。那时没有记下 BIOS 前后的值，所以这条记录只能确认调整后恢复。</p>
+            <p>我先保留了已经写入的内容。从安装 U 盘进终端看，内置盘已经有 <code>Preboot</code>、<code>Recovery</code> 和约 20.7 GB 的安装数据。接着换成 OpenCore DEBUG，沿着旧日志中 UEFI 变量写入返回 <code>Invalid Parameter</code> 的线索检查 BIOS。</p>
 
             <figure>
               <img src="images/apfs-staging.jpg" alt="恢复终端的 diskutil list 显示内盘 APFS 容器和约 20.7 GB 的安装数据" loading="lazy" decoding="async" />
               <figcaption>现场照片。内置盘上已经有安装数据，当时保留了这次进度。</figcaption>
             </figure>
+
+            <h3>BIOS 核对清单</h3>
+
+            <p>开机按 <kbd>Delete</kbd> 进 BIOS。先记下原值，再按下面的建议核对。菜单的位置会随版本变化，可以从 <code>BIOS / Boot</code>、<code>Peripherals / USB Configuration</code> 和 <code>Chipset</code> 找起。</p>
+
+            <ul class="bios-checklist">
+              <li><strong>CSM Support → Disabled</strong>。让 OpenCore 使用纯 UEFI 启动。</li>
+              <li><strong>Secure Boot → Disabled</strong>。使用这套自定义 EFI 时，改的是主板固件的 Secure Boot 开关。OpenCore 的 <code>SecureBootModel</code> 是另一个配置项。</li>
+              <li><strong>Fast Boot → Disabled</strong>。排障时让固件完整初始化，并留出按 F12 的时间。</li>
+              <li><strong>XHCI Hand-off → Enabled</strong>。有此选项时，核对安装 U 盘所用 USB 控制器的交接。</li>
+              <li><strong>Internal Graphics → Enabled</strong>。这台机器只用 QNCT 的 UHD 630。</li>
+              <li><strong>Initial Display Output → IGFX</strong>。有此选项时选择核显优先，显示器用主板 DP 直连。</li>
+              <li><strong>DVMT Pre-Allocated → 64 MB 或以上</strong>。菜单隐藏或只有很低的预分配值时，先保留仓库 EFI 已有的 WhateverGreen <code>framebuffer-stolenmem</code> 补丁。</li>
+            </ul>
+
+            <p>这套 EFI 已启用 <code>AppleXcpmCfgLock</code> 和 <code>DisableIoMapper</code>，可以把 <strong>CFG Lock 和 VT-d 放到后面查</strong>。BIOS 提供 CFG Lock 时可设为 <code>Disabled</code>，VT-d 可以先保留原值。<a href="https://dortania.github.io/OpenCore-Install-Guide/config.plist/coffee-lake.html#intel-bios-settings">Dortania Coffee Lake 设置说明</a> · <a href="https://download.gigabyte.com/FileList/Manual/mb_manual_b360-m-aorus-pro_1003_e.pdf">技嘉同系列 BIOS 菜单参考</a></p>
+
+            <p>保存后用同一支 U 盘和同一个 USB 口，按 <strong>F12 → U 盘的 UEFI 启动项 → 内置盘的 <code>macOS Installer</code></strong> 重试。调整 BIOS 后，同一个续装入口出现了进度条，后来进到设置助理。当时没留存 BIOS 前后的值，具体是哪一项触发恢复还不确定。</p>
 
             <figure>
               <img src="images/bios-and-setup.svg" alt="OpenCore DEBUG、BIOS 调整和进入设置助理的时间记录" loading="lazy" decoding="async" />
