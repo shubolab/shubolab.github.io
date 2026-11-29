@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="239" viewBox="0 0 1040 239" role="img" aria-labelledby="title desc">
+<title id="title">无显示器开机与 DP 诱骗器</title>
+<desc id="desc">不接显示器、键盘时，主板开机蜂鸣。插入 DP 诱骗器后，主板不再报警。无屏冷启动后能否用 UU 连进桌面，尚无回报</desc>
+<rect width="1040" height="239" rx="12" fill="#101713"/>
+<rect x="1" y="1" width="1038" height="237" rx="12" fill="none" stroke="#35443b"/>
+<path d="M 24 65 H 1016" stroke="#35443b"/>
+<text x="36" y="43" fill="#f0f4f1" font-size="25" font-family="system-ui, sans-serif" font-weight="650">无显示器开机与 DP 诱骗器</text>
+<text x="1004" y="41" text-anchor="end" fill="#a1b0a5" font-size="17" font-family="system-ui, sans-serif">11-28 01:16–01:19</text>
+<g font-size="21" font-family="Menlo, Consolas, monospace, sans-serif"><text x="36" y="109" fill="#e3e9e5">不接显示器、键盘时，主板开机蜂鸣</text>
+<text x="36" y="140" fill="#e3e9e5">插入 DP 诱骗器后，主板不再报警</text>
+<text x="36" y="171" fill="#a6d9a7">无屏冷启动后能否用 UU 连进桌面，尚无回报</text></g>
+<text x="36" y="215" fill="#a1b0a5" font-size="15" font-family="system-ui, sans-serif">记录图 · 现象来自会话反馈</text>
+</svg>

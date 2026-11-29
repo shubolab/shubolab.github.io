@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="270" viewBox="0 0 1040 270" role="img" aria-labelledby="title desc">
+<title id="title">31.5 GB U 盘制盘</title>
+<desc id="desc">Failed to write .IAPhysicalMedia cookie to disk.。Operation not permitted。改在 Mac 的 Terminal 运行制盘流程，复制到盘完成。275 段读回与源载荷一致，两个分区通过文件系统检查</desc>
+<rect width="1040" height="270" rx="12" fill="#101713"/>
+<rect x="1" y="1" width="1038" height="268" rx="12" fill="none" stroke="#35443b"/>
+<path d="M 24 65 H 1016" stroke="#35443b"/>
+<text x="36" y="43" fill="#f0f4f1" font-size="25" font-family="system-ui, sans-serif" font-weight="650">31.5 GB U 盘制盘</text>
+<text x="1004" y="41" text-anchor="end" fill="#a1b0a5" font-size="17" font-family="system-ui, sans-serif">11-27 18:38–19:51</text>
+<g font-size="21" font-family="Menlo, Consolas, monospace, sans-serif"><text x="36" y="109" fill="#e3e9e5">Failed to write .IAPhysicalMedia cookie to disk.</text>
+<text x="36" y="140" fill="#e3e9e5">Operation not permitted</text>
+<text x="36" y="171" fill="#e3e9e5">改在 Mac 的 Terminal 运行制盘流程，复制到盘完成</text>
+<text x="36" y="202" fill="#a6d9a7">275 段读回与源载荷一致，两个分区通过文件系统检查</text></g>
+<text x="36" y="246" fill="#a1b0a5" font-size="15" font-family="system-ui, sans-serif">记录图 · 制盘与抽样读回日志节选，路径已移除</text>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="270" viewBox="0 0 1040 270" role="img" aria-labelledby="title desc">
+<title id="title">完整 Apple 容器写入与读回</title>
+<desc id="desc">SharedSupport.dmg ← 完整已签名的 InstallAssistant.pkg。Writing complete Apple container: 100% (8.5 MB/s)。重新挂载，逐字节读回 18,388,869,343 字节。Full USB read-back SHA-256 matches the signed Apple source.</desc>
+<rect width="1040" height="270" rx="12" fill="#101713"/>
+<rect x="1" y="1" width="1038" height="268" rx="12" fill="none" stroke="#35443b"/>
+<path d="M 24 65 H 1016" stroke="#35443b"/>
+<text x="36" y="43" fill="#f0f4f1" font-size="25" font-family="system-ui, sans-serif" font-weight="650">完整 Apple 容器写入与读回</text>
+<text x="1004" y="41" text-anchor="end" fill="#a1b0a5" font-size="17" font-family="system-ui, sans-serif">11-27 20:23–21:35</text>
+<g font-size="21" font-family="Menlo, Consolas, monospace, sans-serif"><text x="36" y="109" fill="#e3e9e5">SharedSupport.dmg ← 完整已签名的 InstallAssistant.pkg</text>
+<text x="36" y="140" fill="#e3e9e5">Writing complete Apple container: 100% (8.5 MB/s)</text>
+<text x="36" y="171" fill="#e3e9e5">重新挂载，逐字节读回 18,388,869,343 字节</text>
+<text x="36" y="202" fill="#a6d9a7">Full USB read-back SHA-256 matches the signed Apple source.</text></g>
+<text x="36" y="246" fill="#a1b0a5" font-size="15" font-family="system-ui, sans-serif">记录图 · SharedSupport 修复日志节选</text>
+</svg>

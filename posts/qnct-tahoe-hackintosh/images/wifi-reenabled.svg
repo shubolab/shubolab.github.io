@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="239" viewBox="0 0 1040 239" role="img" aria-labelledby="title desc">
+<title id="title">恢复 BCM943602CS 无线</title>
+<desc id="desc">在 DP 可用配置上恢复 SimpleBCM 1.2.1 RELEASE。新 EFI 的 21 个文件和旧 EFI 备份均已通过磁盘读回校验。23:57  用户确认 Wi-Fi 已能连接</desc>
+<rect width="1040" height="239" rx="12" fill="#101713"/>
+<rect x="1" y="1" width="1038" height="237" rx="12" fill="none" stroke="#35443b"/>
+<path d="M 24 65 H 1016" stroke="#35443b"/>
+<text x="36" y="43" fill="#f0f4f1" font-size="25" font-family="system-ui, sans-serif" font-weight="650">恢复 BCM943602CS 无线</text>
+<text x="1004" y="41" text-anchor="end" fill="#a1b0a5" font-size="17" font-family="system-ui, sans-serif">11-27 23:53–23:57</text>
+<g font-size="21" font-family="Menlo, Consolas, monospace, sans-serif"><text x="36" y="109" fill="#e3e9e5">在 DP 可用配置上恢复 SimpleBCM 1.2.1 RELEASE</text>
+<text x="36" y="140" fill="#e3e9e5">新 EFI 的 21 个文件和旧 EFI 备份均已通过磁盘读回校验</text>
+<text x="36" y="171" fill="#a6d9a7">23:57  用户确认 Wi-Fi 已能连接</text></g>
+<text x="36" y="215" fill="#a1b0a5" font-size="15" font-family="system-ui, sans-serif">记录图 · 写盘日志和用户连网反馈</text>
+</svg>

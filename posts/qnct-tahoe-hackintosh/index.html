@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="在 QNCT 台式机上安装 macOS Tahoe 26.7.3，从离线 U 盘、续装禁止符号到 DP 核显加速、Broadcom Wi-Fi 和独立启动。" />
+    <meta name="theme-color" content="#080b09" />
+    <meta property="og:title" content="给 QNCT 台式机装上 macOS Tahoe" />
+    <meta property="og:image" content="https://shubolab.github.io/posts/qnct-tahoe-hackintosh/images/desktop.png" />
+    <link rel="canonical" href="https://shubolab.github.io/posts/qnct-tahoe-hackintosh/" />
+    <link rel="stylesheet" href="/styles.css" />
+    <title>给 QNCT 台式机装上 macOS Tahoe — Shubo</title>
+  </head>
+  <body>
+    <main class="terminal-window post-window">
+      <header class="termux-header">
+        <div class="termux-brand"><span aria-hidden="true">$_</span><strong>Termux</strong></div>
+        <div class="termux-host">shubo@lab</div>
+        <button class="termux-menu" type="button" aria-label="菜单">⋮</button>
+      </header>
+
+      <nav class="session-strip" aria-label="终端会话">
+        <a class="session" href="/"><span>1</span><strong>~</strong><i>×</i></a>
+        <a class="session" href="/posts/ssh-alias-codex-routing/"><span>2</span><strong>ssh-alias</strong><i>×</i></a>
+        <a class="session" href="/posts/qq-pet-codex/"><span>3</span><strong>qq-pet</strong><i>×</i></a>
+        <a class="session" href="/posts/homelab-j1900/"><span>4</span><strong>homelab</strong><i>×</i></a>
+        <a class="session" href="/posts/server-2025-wsl2-boot/"><span>5</span><strong>srv2025</strong><i>×</i></a>
+        <a class="session active" href="/posts/qnct-tahoe-hackintosh/" aria-current="page"><span>6</span><strong>qnct-tahoe</strong><i>×</i></a>
+        <a class="new-session" href="/#posts" title="全部文章" aria-label="查看全部文章">+</a>
+      </nav>
+
+      <div class="terminal-screen post-screen">
+        <div class="p10k-prompt post-command">
+          <div class="p10k-context"><span class="prompt-rail">╭─</span><span class="prompt-segment host">shubo@lab</span><span class="prompt-segment path">~/posts</span><span class="prompt-ok">✓</span></div>
+          <div class="p10k-command"><span>╰─❯</span><code>cat qnct-tahoe-hackintosh.md | markdown-preview</code></div>
+        </div>
+
+        <article class="markdown-preview">
+          <header class="post-header">
+            <div class="post-label">POST / 005</div>
+            <h1>给 QNCT 台式机装上 macOS Tahoe</h1>
+            <p class="post-deck">从修正 U 盘里的安装容器，到用 DP 点亮 UHD 630，再把 OpenCore 搬进 NVMe。</p>
+            <div class="post-meta"><span><time datetime="2026-11-29">2026-11-29</time></span><span>Shubo</span><span>8 min</span></div>
+          </header>
+
+          <div class="post-content">
+            <p>RX 580 已经拆掉，机器只剩 QNCT 的 Intel UHD 630 输出。手头还有技嘉 B360M AORUS ELITE、16 GB 内存、BCM943602CS 和一块装过 Win11 的 1 TB NVMe。我想把它装成一台从内置盘启动、平时用 UU 远程操作的 Tahoe 台式机。</p>
+
+            <figure>
+              <img src="images/desktop.png" alt="安装完成后的 QNCT 台式机实拍，显示器上是 Tahoe 桌面" width="960" height="1280" decoding="async" />
+              <figcaption>装好 Tahoe 的台式机，显示器接主板 DP。</figcaption>
+            </figure>
+
+            <h2>先定系统版本，再做能离线安装的 U 盘</h2>
+
+            <p>这轮实际安装的是 <strong>Tahoe 26.7.3（25G342）</strong>。首启 EFI 用 OpCore Simplify 生成，再按原机器的固件设定调整，使用 OpenCore 1.0.8 和 <code>iMac20,1</code>。准备时也下载了 26.6.2 恢复镜像用于验证，但安装 U 盘最终放的是 26.7.3 的 Apple 完整安装器。</p>
+
+            <p>用 31.5 GB U 盘做启动盘时，第一次在非交互环境运行 <code>createinstallmedia</code>，写入 <code>.IAPhysicalMedia</code> 时收到权限错误。换到 Mac 的 Terminal 重跑，才成功完成制盘。安装器卷和 OpenCore 的 EFI 分区各有自己的用途，EFI 只放引导、驱动和配置。</p>
+
+            <figure>
+              <img src="images/create-usb.svg" alt="制盘日志记录权限错误、改用本机 Terminal 后完成复制及抽样读回" loading="lazy" decoding="async" />
+              <figcaption>制盘日志摘录。最初通过的是 275 段读回比对与分区检查。</figcaption>
+            </figure>
+
+            <h2>第一次黑屏，先让安装器出画面</h2>
+
+            <p>开机按 F12，从 U 盘的 UEFI 启动项进 OpenCore，选 <code>Install macOS Tahoe</code>。日志走了一段，显示器就丢了信号。我先给 WhateverGreen 加上 <code>-igfxvesa</code>，临时关闭核显加速，目标是先进安装器。</p>
+
+            <p>下一次开机又在 USB 枚举报错处停了约一分钟。随后日志继续跑，安装界面也出来了。这个案例里，最显眼的那条报错没有中断安装。进磁盘工具后，我按容量确认了 1 TB NVMe，把原 Win11 盘改为 GPT/APFS，系统卷取名 <code>hackintosh</code>。</p>
+
+            <figure>
+              <img src="images/usb-verbose.jpg" alt="启动日志中的 AppleUSBHostPort 枚举失败" loading="lazy" decoding="async" />
+              <figcaption>现场照片。USB 枚举失败出现后，启动仍继续。</figcaption>
+            </figure>
+
+            <figure>
+              <img src="images/disk-utility-apfs.jpg" alt="磁盘工具显示 1 TB NVMe 上的 hackintosh APFS 卷" loading="lazy" decoding="async" />
+              <figcaption>现场照片。选定内置 NVMe，建好 APFS 卷。</figcaption>
+            </figure>
+
+            <h2>“安装器已损坏”，把原包装回去</h2>
+
+            <p>一选目标盘，安装器就提示 <code>the installer is damaged</code>。已经能打开安装器，说明启动介质的前半段能工作。我回头对照 Apple 安装包的结构，发现组装时把提取出来的内层镜像写进了安装 App 的 <code>SharedSupport.dmg</code>。那个位置实际需要完整的 Apple 签名容器。</p>
+
+            <figure>
+              <img src="images/installer-damaged.jpg" alt="安装器报错 Installation cannot proceed because the installer is damaged" loading="lazy" decoding="async" />
+              <figcaption>现场照片。目标盘选中后，安装器报告损坏。</figcaption>
+            </figure>
+
+            <p>换回 26.7.3 的完整容器，再重新挂载 U 盘，把 18,388,869,343 字节全部读一遍并校验 SHA-256。原包与读回文件一致，再进安装器，它就开始往 NVMe 写系统了。</p>
+
+            <figure>
+              <img src="images/repair-shared-support.svg" alt="完整 Apple 安装容器写入后全量读回，SHA-256 匹配" loading="lazy" decoding="async" />
+              <figcaption>修复日志摘录。写完以后重新挂载，再从 U 盘读回校验。</figcaption>
+            </figure>
+
+            <h2>第一次重启，要选内置盘的 macOS Installer</h2>
+
+            <p>U 盘上的 <code>Install macOS Tahoe</code> 负责初始安装。第一次重启后，仍从 U 盘进入 OpenCore，但这次应该选内置盘上的 <code>macOS Installer</code> 接着装。我的机器选这个入口会直接显示禁止符号。</p>
+
+            <figure>
+              <img src="images/prohibitory-symbol.jpg" alt="从 OpenCore 选择 macOS Installer 后出现启动禁止符号" loading="lazy" decoding="async" />
+              <figcaption>现场照片。U 盘安装入口和内盘续装入口同时存在。</figcaption>
+            </figure>
+
+            <p>我先保留了已经写入的内容。从安装 U 盘进终端看，内置盘已经有 <code>Preboot</code>、<code>Recovery</code> 和约 20.7 GB 的安装数据。接着把 OpenCore 换成 DEBUG，检查 BIOS。调整 BIOS 后，同一个续装入口终于出现进度条，后来进入设置助理。那时没有记下 BIOS 前后的值，所以这条记录只能确认调整后恢复。</p>
+
+            <figure>
+              <img src="images/apfs-staging.jpg" alt="恢复终端的 diskutil list 显示内盘 APFS 容器和约 20.7 GB 的安装数据" loading="lazy" decoding="async" />
+              <figcaption>现场照片。内置盘上已经有安装数据，当时保留了这次进度。</figcaption>
+            </figure>
+
+            <figure>
+              <img src="images/bios-and-setup.svg" alt="OpenCore DEBUG、BIOS 调整和进入设置助理的时间记录" loading="lazy" decoding="async" />
+              <figcaption>操作记录。22:54 越过禁止符号，23:12 进入设置助理。</figcaption>
+            </figure>
+
+            <h2>DP 能进桌面，再确认 Metal，再补 Wi-Fi</h2>
+
+            <p>进入设置助理不代表核显加速已经好用。那时光标拖动都卡，因为 <code>-igfxvesa</code> 还在。第一次切回 OpenCore Release 时，我同时移除了它、加上了 SimpleBCM，结果走 HDMI 又黑屏。接着暂时停掉 SimpleBCM，保留加速设置，给显示器换成主板 DP，机器直接进了桌面。</p>
+
+            <p>我在终端跑 <code>system_profiler SPDisplaysDataType</code>，看到了 <strong>UHD 630、1536 MB 动态显存、Metal 3</strong>，以及 <strong>2560 × 1440、约 60 Hz</strong> 的 DP 输出。对我来说这比“看着流畅”可靠，也给后面验证 Wi-Fi 留了一个稳定的起点。</p>
+
+            <figure>
+              <img src="images/metal-3-dp.png" alt="实机终端显示 Intel UHD Graphics 630、Metal 3 和 DisplayPort 2560 × 1440" width="568" height="212" loading="lazy" decoding="async" />
+              <figcaption>从现场照片裁出的核显报告，保留实际终端输出。</figcaption>
+            </figure>
+
+            <p>我继续用 DP，只恢复 <code>SimpleBCM.kext</code> 1.2.1 Release。重新启动后，BCM943602CS 能连上 Wi-Fi。HDMI 在加速启动时遇到的黑屏没有再深挖，日常输出选已验证的 DP。</p>
+
+            <figure>
+              <img src="images/wifi-reenabled.svg" alt="SimpleBCM 恢复后校验通过，实机确认能连 Wi-Fi" loading="lazy" decoding="async" />
+              <figcaption>写盘与会话记录。EFI 读回校验后，实机确认 Wi-Fi 可以连接。</figcaption>
+            </figure>
+
+            <h2>把 EFI 搬进 NVMe，再考虑无屏</h2>
+
+            <p>挂载 U 盘和 1 TB NVMe 各自的 EFI 分区后，把安装 U 盘中实测可用的整个 <code>EFI/</code> 目录复制到内置盘的 EFI 分区。引导文件应该位于 <code>EFI/BOOT/BOOTx64.efi</code>，配置位于 <code>EFI/OC/config.plist</code>。后来从 UU 连进去核对，机器只列出了内置 NVMe，<code>hackintosh</code> 已经在运行。</p>
+
+            <p>为了平时不开显示器也能启动，我通过 UU 的终端核对默认启动卷，备份旧配置，把 <code>Misc → Boot → ShowPicker</code> 设为 <code>false</code>，然后重新挂载 EFI，确认读回结果。需要手动打开引导菜单时，可以在开机阶段按 <code>Esc</code> 或 <code>0</code>。</p>
+
+            <figure>
+              <img src="images/showpicker.svg" alt="重新挂载内置 EFI 后读回 ShowPicker false，默认启动盘为 hackintosh" loading="lazy" decoding="async" />
+              <figcaption>远程终端记录。修改的是内置 NVMe 的 EFI，并保留了旧配置备份。</figcaption>
+            </figure>
+
+            <p>拔掉键盘和显示器以后，主板开机时会蜂鸣。手边正好有一个 DP 诱骗器，插上以后蜂鸣就停了。到这里已经确认的是主板蜂鸣消失，完整无屏冷启动后 UU 能否自动上线并接管桌面还没有记录。</p>
+
+            <figure>
+              <img src="images/headless.svg" alt="无显示器时出现主板蜂鸣，插入 DP 诱骗器后消失" loading="lazy" decoding="async" />
+              <figcaption>会话记录。DP 诱骗器消除了开机蜂鸣。</figcaption>
+            </figure>
+
+            <h2>参考资料</h2>
+
+            <p><a href="https://github.com/shubolab/qnct-tahoe-hackintosh">脱敏后的 QNCT EFI</a> · <a href="https://github.com/shubolab/qnct-tahoe-hackintosh/blob/main/docs/troubleshooting.md">完整排障时间线与截图</a></p>
+            <p><a href="https://support.apple.com/101578">Apple 启动安装器制作说明</a> · <a href="https://dortania.github.io/OpenCore-Install-Guide/installation/installation-process.html">OpenCore 安装流程</a> · <a href="https://github.com/acidanthera/WhateverGreen">WhateverGreen</a> · <a href="https://github.com/laobamac/SimpleBCM/releases/tag/v1.2.1">SimpleBCM 1.2.1</a></p>
+
+            <div class="post-end">
+              <a href="/">cd ~</a>
+              <a href="/#posts">ls ../posts/</a>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <footer class="terminal-footer"><span>qnct-tahoe-hackintosh.md</span><span>100%</span><span>(END)</span><a href="/">q: quit</a></footer>
+    </main>
+    <script>
+      const active = document.querySelector(".session.active");
+      const strip = active?.parentElement;
+      if (active && strip) {
+        const right = active.offsetLeft + active.offsetWidth;
+        const target = Math.min(active.offsetLeft, Math.max(0, right - strip.clientWidth + 12));
+        strip.scrollTo({ left: target });
+      }
+    </script>
+  </body>
+</html>
