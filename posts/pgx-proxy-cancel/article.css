@@ -1,0 +1,30 @@
+/* Keep the existing terminal chrome and let long identifiers wrap on phones. */
+.pgx-post .post-command code,
+.pgx-post .markdown-preview { overflow-wrap: anywhere; }
+.pgx-post .post-header h1 { text-wrap: balance; }
+.pgx-post .post-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; color: #939f95; }
+.pgx-post .language { color: var(--green); border-bottom: 1px dotted currentColor; font: 13px/1.5 var(--mono); }
+.pgx-post .post-label, .pgx-post figcaption { color: #99a79c; }
+.pgx-post .post-content h2 { scroll-margin-top: 98px; text-wrap: balance; }
+.pgx-post .post-content p code, .pgx-post .post-content aside code { font-family: var(--mono); font-size: .9em; color: #e2e8e3; }
+.pgx-post .post-content pre { white-space: pre; overflow-x: auto; }
+.pgx-post .post-content pre code { font: inherit; }
+.pgx-post .results { width: 100%; border-collapse: collapse; margin: 26px 0 18px; font-size: 15px; line-height: 1.55; }
+.pgx-post .results :is(th, td) { padding: 13px 10px; border-block-end: 1px solid var(--line); text-align: left; vertical-align: top; }
+.pgx-post .results thead { color: var(--blue); background: #0b100e; font: 13px/1.5 var(--mono); }
+.pgx-post .results th { font-weight: 500; }
+.pgx-post .results td { font-variant-numeric: tabular-nums; }
+.pgx-post .results .failed { color: #ff9b91; }
+.pgx-post .results .passed { color: var(--green); }
+.pgx-post .results caption { text-align: left; caption-side: bottom; padding-block: 12px; color: #a3afa6; font-size: 13px; }
+.pgx-post .post-end { flex-wrap: wrap; }
+.pgx-post .post-content details { border: 1px solid var(--line); padding: 12px 14px; margin-block: 26px; }
+.pgx-post .post-content details summary { cursor: pointer; color: var(--green); line-height: 1.7; }
+.pgx-post .post-content details pre { margin: 16px 0 0; }
+@media (max-width: 600px) {
+  .pgx-post .results { font-size: 13px; }
+  .pgx-post .results :is(th, td) { padding: 10px 5px; }
+  .pgx-post .results thead { font-size: 12px; }
+  .pgx-post .post-content pre { padding: 12px; font-size: 12px; }
+  .pgx-post .terminal-footer { gap: 10px; }
+}

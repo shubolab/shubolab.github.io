@@ -116,7 +116,7 @@ body.stream-active:not(.stream-interrupted) #boot-transcript::after { content: "
 .file-line { display: grid; grid-template-columns: 12ch 12ch 1fr; gap: 2ch; min-height: 24px; align-items: baseline; }
 .file-line span, .file-line time { color: var(--muted); }
 .file-line strong { color: var(--blue); font-weight: 400; }
-a.file-line:hover strong { color: var(--green); text-decoration: underline; }
+a.file-line:hover strong, .file-line strong a:hover, .file-line strong a:focus-visible { color: var(--green); text-decoration: underline; }
 .file-list > p { margin: 0; color: var(--muted); }
 .file-head { color: #5c655d; font-size: 11px; }
 .gh-output p { margin: 0; }

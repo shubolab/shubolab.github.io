@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="用同一份 Go 集成测试复现 pgx 通过 SOCKS5 和 HTTP CONNECT 取消查询失败的原因，追踪 RemoteAddr 和第二条连接，区分客户端超时与 PostgreSQL 返回的 SQLSTATE 57014。" />
+    <meta name="author" content="Shubo" />
+    <meta name="theme-color" content="#080b09" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="pgx 走代理时，PostgreSQL 查询真的取消了吗？" />
+    <meta property="og:description" content="用同一份 Go 集成测试复现 pgx 通过 SOCKS5 和 HTTP CONNECT 取消查询失败的原因，追踪 RemoteAddr 和第二条连接，区分客户端超时与 PostgreSQL 返回的 SQLSTATE 57014。" />
+    <meta property="og:url" content="https://shubolab.github.io/posts/pgx-proxy-cancel/" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="article:published_time" content="2026-12-17" />
+    <link rel="canonical" href="https://shubolab.github.io/posts/pgx-proxy-cancel/" />
+    <link rel="alternate" hreflang="zh-CN" href="https://shubolab.github.io/posts/pgx-proxy-cancel/" />
+    <link rel="alternate" hreflang="en" href="https://shubolab.github.io/posts/pgx-proxy-cancel/en/" />
+    <link rel="alternate" hreflang="x-default" href="https://shubolab.github.io/posts/pgx-proxy-cancel/" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/posts/pgx-proxy-cancel/article.css" />
+    <title>pgx 走代理时，PostgreSQL 查询真的取消了吗？ — Shubo</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "pgx 走代理时，PostgreSQL 查询真的取消了吗？",
+        "description": "用同一份 Go 集成测试复现 pgx 通过 SOCKS5 和 HTTP CONNECT 取消查询失败的原因，追踪 RemoteAddr 和第二条连接，区分客户端超时与 PostgreSQL 返回的 SQLSTATE 57014。",
+        "author": {
+          "@type": "Person",
+          "name": "Shubo",
+          "url": "https://shubolab.github.io/"
+        },
+        "inLanguage": "zh-CN",
+        "mainEntityOfPage": "https://shubolab.github.io/posts/pgx-proxy-cancel/",
+        "url": "https://shubolab.github.io/posts/pgx-proxy-cancel/",
+        "datePublished": "2026-12-17"
+      }
+    </script>
+  </head>
+  <body>
+    <main class="terminal-window post-window pgx-post">
+      <header class="termux-header">
+        <a class="termux-brand" href="/"><span aria-hidden="true">$_</span><strong>Termux</strong></a>
+        <div class="termux-host">shubo@lab</div>
+        <a href="/#posts" class="termux-menu" aria-label="全部文章">⋮</a>
+      </header>
+
+      <nav class="session-strip" aria-label="终端会话">
+        <a class="session" href="/"><span>1</span><strong>~</strong><i>×</i></a>
+        <a class="session" href="/posts/ssh-alias-codex-routing/"><span>2</span><strong>ssh-alias</strong><i>×</i></a>
+        <a class="session" href="/posts/qq-pet-codex/"><span>3</span><strong>qq-pet</strong><i>×</i></a>
+        <a class="session" href="/posts/homelab-j1900/"><span>4</span><strong>homelab</strong><i>×</i></a>
+        <a class="session" href="/posts/server-2025-wsl2-boot/"><span>5</span><strong>srv2025</strong><i>×</i></a>
+        <a class="session" href="/posts/qnct-tahoe-hackintosh/"><span>6</span><strong>qnct-tahoe</strong><i>×</i></a>
+        <a class="session active" href="/posts/pgx-proxy-cancel/" aria-current="page"><span>7</span><strong>pgx-cancel</strong><i>×</i></a>
+        <a class="new-session" href="/#posts" aria-label="全部文章">+</a>
+      </nav>
+
+      <div class="terminal-screen post-screen">
+        <div class="p10k-prompt post-command">
+          <div class="p10k-context"><span class="prompt-rail">╭─</span><span class="prompt-segment host">shubo@lab</span><span class="prompt-segment path">~/posts</span><span class="prompt-ok">✓</span></div>
+          <div class="p10k-command"><span>╰─❯</span><code>cat pgx-proxy-cancel.md | markdown-preview</code></div>
+        </div>
+
+        <article class="markdown-preview">
+          <header class="post-header">
+            <div class="post-label">POST / 006</div>
+            <h1>pgx 走代理时，PostgreSQL 查询真的取消了吗？</h1>
+            <p class="post-deck">两次测试里，Go 客户端都准时在 250 毫秒后返回了。直到我单独测了 CancelRequest，才发现代理把取消连接送错了地方。</p>
+            <div class="post-meta"><span><time datetime="2026-12-17">2026-12-17</time></span><span>Shubo</span><span>Go / PostgreSQL</span><a class="language" href="/posts/pgx-proxy-cancel/en/" hreflang="en" lang="en">English</a></div>
+          </header>
+
+          <div class="post-content">
+            <p>做 <a href="https://github.com/shubolab/netproxy/tree/v0.1.0">netproxy</a> 时，我最先想解决的事很简单。笔记本上的 Go 程序能不能借一个 SOCKS5 代理，再走一层 HTTP CONNECT，连上只有内网才能解析的 PostgreSQL？我把拨号函数交给 pgx，<code>SELECT 6 * 7</code> 返回了 42。给慢查询加上超时，Go 也按时返回了。</p>
+
+            <p>当时我还漏了一个问题。<strong>我这边不等了，数据库那边还在跑吗？</strong> 为了看清楚，我给集成测试加了一个动作。等 PostgreSQL 确实开始执行 <code>pg_sleep(10)</code>，再让 pgx 显式发送 <code>CancelRequest</code>，观察原查询如何结束。</p>
+
+            <table class="results">
+              <caption>同一个临时 PostgreSQL 14.18 实例，同一份 pgx v5.9.2 测试。耗时来自本次本地运行的子测试，数值只用来区分等待完成与提前取消。</caption>
+              <thead><tr><th scope="col">检查项</th><th scope="col">修复前 · 5fcca29</th><th scope="col">修复后 · v0.1.0</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">显式取消查询</th><td class="failed">10.01 秒<br />HTTP 502</td><td class="passed">0.01 秒<br />SQLSTATE 57014</td></tr>
+                <tr><th scope="row">客户端超时</th><td>0.25 秒</td><td>0.25 秒</td></tr>
+                <tr><th scope="row">连接池再查一次</th><td>42</td><td>42</td></tr>
+              </tbody>
+            </table>
+
+            <p>第一行里，502 来自代理，57014 来自数据库。两者出现在不同的连接上。理解了这一点，就能解释为什么后两行一直是绿的。</p>
+
+            <h2 id="cancel">pgx 又拨了一次号</h2>
+
+            <p>按 <a href="https://www.postgresql.org/docs/17/protocol-flow.html#PROTOCOL-FLOW-CANCELING-REQUESTS">PostgreSQL 的取消协议</a>，客户端保留原连接等待查询结果，另开一条连接，发送后端进程的 PID 和取消密钥。服务端不会在新连接上直接答复取消是否成功。即使 <code>CancelRequest</code> 返回 <code>nil</code>，也得回头看原查询的结果。</p>
+
+            <p>新连接的目标从哪儿来？我查了 <a href="https://github.com/jackc/pgx/blob/v5.9.2/pgconn/pgconn.go#L1035-L1089">pgx v5.9.2 的实现</a>。对 TCP 来说，核心逻辑可以缩成两行。</p>
+
+            <pre tabindex="0"><code class="language-go">addr := pgConn.conn.RemoteAddr()
+cancelConn, err := pgConn.config.DialFunc(ctx, addr.Network(), addr.String())</code></pre>
+
+            <p>这对直连很有用。即便域名对应多个 IP，读取已建立连接的对端地址，通常也能再次找到刚才执行查询的那台机器。问题出在我返回给驱动的 <code>net.Conn</code>。</p>
+
+            <h2 id="peer">第二次 CONNECT 的目标变成了第一跳</h2>
+
+            <p>测试中，两层代理各自只认识一个名字。SOCKS5 把 <code>proxy.invalid:8080</code> 映射到 HTTP 代理，HTTP 代理把 <code>db.invalid:5432</code> 映射到临时数据库。如果在本机解析这两个域名，或者省掉了某一跳，测试都会失败。</p>
+
+            <pre tabindex="0"><code>pgx → SOCKS5 → HTTP CONNECT → PostgreSQL
+
+首次查询    CONNECT db.invalid:5432
+修复前取消  CONNECT 127.0.0.1:&lt;SOCKS5 监听端口&gt;
+修复后取消  CONNECT db.invalid:5432</code></pre>
+
+            <p><a href="https://github.com/shubolab/netproxy/blob/5fcca29a920cbfcbd2f0fe9fd3ee537bc36ed2c2/netproxy.go#L65-L84">旧实现</a>完成握手后，直接把流交给调用方。这条流已经能读写数据库协议，但底层 TCP 套接字的对端仍是本机 SOCKS5 监听地址。pgx 读出这个地址，经过同一条代理链再次拨号。最后那层 HTTP 代理收到一个陌生目标，拒绝建连并返回 502。取消请求没交到数据库手里，原查询睡满了十秒。</p>
+
+            <p><a href="https://github.com/shubolab/netproxy/blob/v0.1.0/netproxy.go#L79-L115">修复</a>放在了每次握手成功的地方。用一层很薄的包装保存这一跳请求的目标，让最终返回的连接报告 <code>tcp</code> 和 <code>db.invalid:5432</code>。同时保留 <code>CloseWrite</code>，让依赖半关闭的应用还能继续读对端的响应。</p>
+
+            <pre tabindex="0"><code class="language-go">conn = &amp;tunnelConn{Conn: next, target: targetAddr(target)}</code></pre>
+
+            <aside class="post-note">保留域名只能保证第二次请求的目标名称正确。如果代理每次都把相同域名分发给不同的数据库实例，仍需让两次连接落在同一后端。做高可用切换或连接池代理时，这一点值得单独验证。</aside>
+
+            <h2 id="prove">我用另一条会话确认查询已经开始</h2>
+
+            <p>最容易写出来的测试是等上几十毫秒就发取消请求。机器稍慢一点，请求就可能先于查询到达。我的做法是从连接池借一条连接执行查询，取出它的 <code>PgConn().PID()</code>。另一条会话每 20 毫秒检查一次这个 PID 的等待事件。</p>
+
+            <pre tabindex="0"><code class="language-sql">select exists (
+    select 1 from pg_stat_activity
+    where pid = $1 and wait_event = 'PgSleep'
+)</code></pre>
+
+            <p>看到 <code>PgSleep</code> 后才发取消请求。这里实际涉及三条连接。连接池里两条，一条执行、一条观察。pgx 还会通过 <code>DialFunc</code> 临时拨出一条专门用来取消的连接，所以测试设置 <code>MaxConns = 2</code> 就够了。</p>
+
+            <p>我检查原查询返回的 <code>*pgconn.PgError</code>，要求错误码是 <a href="https://www.postgresql.org/docs/17/errcodes-appendix.html#ERRCODES-TABLE"><code>57014</code>（query_canceled）</a>。其他原因，例如数据库的 <code>statement_timeout</code>，也能触发这个错误码，因此我在独立测试库中做对照，排除更短的服务端超时。</p>
+
+            <p>客户端超时是另一项测试。pgx 这个版本的<a href="https://github.com/jackc/pgx/blob/v5.9.2/pgconn/config.go#L314-L316">默认处理器</a>会为连接设置截止时间，清理连接时也可能<a href="https://github.com/jackc/pgx/blob/v5.9.2/pgconn/pgconn.go#L719-L745">异步尝试取消</a>。收到 <code>context.DeadlineExceeded</code> 只能说明调用方已经退出等待。随后能查到 42，也只能说明连接池仍可用，可能已经换了一条连接。</p>
+
+            <h2 id="reproduce">自己跑一遍修复前后的对照</h2>
+
+            <p>我把<a href="https://github.com/shubolab/netproxy/blob/v0.1.0/integration/pgx/pgx_test.go#L30-L150">完整测试</a>单独放在 <code>integration/pgx</code>。它通过 <code>replace</code> 引用上两层目录里的库。找一个空目录，保留 v0.1.0，再把同一份测试复制到修复前的源码旁边。</p>
+
+            <pre tabindex="0"><code class="language-bash">git clone --branch v0.1.0 https://github.com/shubolab/netproxy.git
+cd netproxy
+mkdir ../netproxy-before
+git archive 5fcca29 | tar -x -C ../netproxy-before
+cp -R integration ../netproxy-before/</code></pre>
+
+            <p>使用 Go 1.26 或更新版本，在 <code>netproxy</code> 目录运行下面的 Bash 脚本。它通过 Docker 和 OpenSSL 准备一个临时 PostgreSQL 17 实例，用回环地址上的随机端口跑两次，退出时删除容器。</p>
+
+            <details>
+              <summary>展开临时数据库和两次测试的完整命令</summary>
+              <pre tabindex="0"><code class="language-bash">(
+  set -eu
+  NETPROXY_PG_PASSWORD=$(openssl rand -hex 16)
+  export NETPROXY_PG_PASSWORD
+  id=$(docker run -d --rm -p 127.0.0.1::5432 \
+    -e POSTGRES_USER=netproxy -e POSTGRES_DB=postgres \
+    -e POSTGRES_PASSWORD="$NETPROXY_PG_PASSWORD" postgres:17)
+  trap 'docker stop "$id" &gt;/dev/null' EXIT
+  for i in {1..30}; do
+    if docker exec "$id" pg_isready -h 127.0.0.1 -U netproxy -d postgres; then
+      break
+    fi
+    sleep 1
+  done
+  docker exec "$id" pg_isready -h 127.0.0.1 -U netproxy -d postgres
+  port=$(docker port "$id" 5432/tcp)
+  export NETPROXY_PG_PORT="${port##*:}"
+
+  if before=$(go -C ../netproxy-before/integration/pgx test -count=1 -timeout=30s -v ./... 2&gt;&amp;1); then
+    echo "Unexpected pass in the pre-fix checkout"
+    exit 1
+  fi
+  printf '%s\n' "$before"
+  grep -q 'send cancellation: .*HTTP status 502' &lt;&lt;&lt;"$before"
+  go -C integration/pgx test -count=1 -timeout=30s -v ./...
+)</code></pre>
+            </details>
+
+            <p>也可以按<a href="https://github.com/shubolab/netproxy/tree/v0.1.0/integration/pgx">测试说明</a>为本机临时实例设置 <code>NETPROXY_PG_PORT</code> 和 <code>NETPROXY_PG_PASSWORD</code>，然后分别运行下面两条命令。两个变量都没设时，用例会跳过。</p>
+
+            <pre tabindex="0"><code class="language-bash">go -C ../netproxy-before/integration/pgx test -count=1 -timeout=30s -v ./...
+go -C integration/pgx test -count=1 -timeout=30s -v ./...</code></pre>
+
+            <p>第一次应看到 <code>send cancellation</code> 和 <code>HTTP status 502</code>，同时另外两项仍通过。第二次三项都应通过。<a href="https://github.com/shubolab/netproxy/actions/runs/50070270548/job/154363643750">PostgreSQL 17 的 CI 记录</a>也能看到修复后的三项结果。</p>
+
+            <h2 id="configure">接入自己的 pgx 连接池</h2>
+
+            <p>测试中的 <code>ln</code> 是临时 SOCKS5 监听器，<code>cfg</code> 来自 <code>pgxpool.ParseConfig</code>。把代理地址换成自己的，数据库主机名继续写在 DSN 里。</p>
+
+            <pre tabindex="0"><code class="language-go">d := netproxy.Chain(
+    netproxy.SOCKS5{Addr: ln.Addr().String()},
+    netproxy.HTTP{Addr: "proxy.invalid:8080"},
+)
+cfg.ConnConfig.DialFunc = d.DialContext
+cfg.ConnConfig.LookupFunc = func(_ context.Context, host string) ([]string, error) {
+    return []string{host}, nil
+}</code></pre>
+
+            <p>只有需要代理解析数据库域名时，才覆盖 <code>LookupFunc</code>。这一步让 pgx 把名字原样交给拨号器。之后怎么创建连接池、保留 TLS 主机名，可以看 <a href="https://shubolab.github.io/netproxy/zh/pgx/">netproxy 的 pgx 接入指南</a>。</p>
+
+            <p>以后再给数据库客户端换拨号器，我会先看它的 <code>RemoteAddr()</code>，再让它取消一条已经开始执行的查询。单看 <code>SELECT 1</code> 和一次准时返回的超时，很容易把这个问题漏掉。</p>
+
+            <div class="post-end">
+              <a href="/">cd ~</a>
+              <a href="/#posts">ls ../posts/</a>
+              <a class="language" href="/posts/pgx-proxy-cancel/en/" hreflang="en" lang="en">English</a>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <footer class="terminal-footer"><span>pgx-proxy-cancel.md</span><span>100%</span><span>(END)</span><a href="/">q: quit</a></footer>
+    </main>
+    <script>
+      const active = document.querySelector(".session.active");
+      const strip = active.parentElement;
+      strip.scrollLeft = Math.max(0, active.offsetLeft + active.offsetWidth - strip.clientWidth + 12);
+    </script>
+  </body>
+</html>
