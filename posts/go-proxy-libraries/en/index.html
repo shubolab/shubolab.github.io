@@ -60,6 +60,7 @@
         <a class="session" href="/posts/qnct-tahoe-hackintosh/"><span>6</span><strong>qnct-tahoe</strong><i>×</i></a>
         <a class="session" href="/posts/pgx-proxy-cancel/en/"><span>7</span><strong>pgx-cancel</strong><i>×</i></a>
         <a class="session active" href="/posts/go-proxy-libraries/en/" aria-current="page"><span>8</span><strong>go-proxy</strong><i>×</i></a>
+        <a class="session" href="/posts/pgx-proxy-remoteaddr/en/"><span>9</span><strong>pgx-route</strong><i>×</i></a>
         <a class="new-session" href="/#posts" aria-label="All posts">+</a>
       </nav>
 
@@ -183,6 +184,7 @@ return peerConn{Conn: conn, peer: tcpTarget(addr)}, nil</code></pre>
 </table>
 <p>These rounded times from one run distinguish a full sleep from early cancellation. <strong>The adapter fixed the existing chain for this test.</strong> The proxy’s destination policy produced the 502. For a project already using GOST I would check the adapter first. This small wrapper covers the interface used here. Applications relying on optional methods such as <code>CloseWrite</code> should forward them as needed.</p>
 <p>I also ran a separate query with a 250 ms client deadline. All three calls returned after about 252 ms. A timeout test alone would have missed the difference. My <a href="/posts/pgx-proxy-cancel/en/">earlier pgx investigation</a> explains why I check the database error on the original query.</p>
+<p>I repeated the test with four dialers and two pgx versions. The <a href="/posts/pgx-proxy-remoteaddr/en/">24 PostgreSQL cases</a> show where the last proxy sent each cancellation request before and after wrapping the connection.</p>
 <h2 id="dns">Where do DNS and TLS belong?</h2>
 <p>I configured <code>pgx.ConnConfig.LookupFunc</code> to return the database hostname unchanged. That prevents a local lookup of <code>db.invalid</code>. SOCKS5 resolves the HTTP proxy, then the HTTP proxy resolves the database. In a real deployment the second connection must also reach the backend handling the first query. A hostname alone cannot enforce that on a load balancer.</p>
 <p>This disposable PostgreSQL fixture disables TLS on loopback. For a real database I would keep the certificate hostname in the connection string and use a trusted CA with <code>sslmode=verify-full</code>. See the <a href="https://shubolab.github.io/netproxy/en/pgx/">pgx and pgxpool examples</a>. With <a href="https://shubolab.github.io/netproxy/en/databases/">Redis and MySQL</a>, even the point at which to start TLS differs between drivers.</p>

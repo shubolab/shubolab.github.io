@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Go 的 pgx 走 SOCKS5 或 HTTP CONNECT 时，为什么查询成功却取消失败？用 24 组 PostgreSQL 实验追踪 RemoteAddr、DialFunc 和 SQLSTATE 57014，附 Go 适配代码。" />
+    <meta name="author" content="Shubo" />
+    <meta name="theme-color" content="#080b09" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Go 的 pgx 走代理能查却不能取消？追踪 SOCKS5 和 HTTP CONNECT 的第三次拨号" />
+    <meta property="og:description" content="Go 的 pgx 走 SOCKS5 或 HTTP CONNECT 时，为什么查询成功却取消失败？用 24 组 PostgreSQL 实验追踪 RemoteAddr、DialFunc 和 SQLSTATE 57014，附 Go 适配代码。" />
+    <meta property="og:url" content="https://shubolab.github.io/posts/pgx-proxy-remoteaddr/" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="article:published_time" content="2026-12-18" />
+    <link rel="canonical" href="https://shubolab.github.io/posts/pgx-proxy-remoteaddr/" />
+    <link rel="alternate" hreflang="zh-CN" href="https://shubolab.github.io/posts/pgx-proxy-remoteaddr/" />
+    <link rel="alternate" hreflang="en" href="https://shubolab.github.io/posts/pgx-proxy-remoteaddr/en/" />
+    <link rel="alternate" hreflang="x-default" href="https://shubolab.github.io/posts/pgx-proxy-remoteaddr/" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/posts/pgx-proxy-remoteaddr/article.css" />
+    <title>Go 的 pgx 走代理能查却不能取消？追踪 SOCKS5 和 HTTP CONNECT 的第三次拨号 — Shubo</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "Go 的 pgx 走代理能查却不能取消？追踪 SOCKS5 和 HTTP CONNECT 的第三次拨号",
+        "description": "Go 的 pgx 走 SOCKS5 或 HTTP CONNECT 时，为什么查询成功却取消失败？用 24 组 PostgreSQL 实验追踪 RemoteAddr、DialFunc 和 SQLSTATE 57014，附 Go 适配代码。",
+        "author": {
+          "@type": "Person",
+          "name": "Shubo",
+          "url": "https://shubolab.github.io/"
+        },
+        "inLanguage": "zh-CN",
+        "mainEntityOfPage": "https://shubolab.github.io/posts/pgx-proxy-remoteaddr/",
+        "url": "https://shubolab.github.io/posts/pgx-proxy-remoteaddr/",
+        "datePublished": "2026-12-18"
+      }
+    </script>
+  </head>
+  <body>
+    <main class="terminal-window post-window route-post">
+      <header class="termux-header">
+        <a class="termux-brand" href="/"><span aria-hidden="true">$_</span><strong>Termux</strong></a>
+        <div class="termux-host">shubo@lab</div>
+        <a href="/#posts" class="termux-menu" aria-label="全部文章">⋮</a>
+      </header>
+
+      <nav class="session-strip" aria-label="终端会话">
+        <a class="session" href="/"><span>1</span><strong>~</strong><i>×</i></a>
+        <a class="session" href="/posts/ssh-alias-codex-routing/"><span>2</span><strong>ssh-alias</strong><i>×</i></a>
+        <a class="session" href="/posts/qq-pet-codex/"><span>3</span><strong>qq-pet</strong><i>×</i></a>
+        <a class="session" href="/posts/homelab-j1900/"><span>4</span><strong>homelab</strong><i>×</i></a>
+        <a class="session" href="/posts/server-2025-wsl2-boot/"><span>5</span><strong>srv2025</strong><i>×</i></a>
+        <a class="session" href="/posts/qnct-tahoe-hackintosh/"><span>6</span><strong>qnct-tahoe</strong><i>×</i></a>
+        <a class="session" href="/posts/pgx-proxy-cancel/"><span>7</span><strong>pgx-cancel</strong><i>×</i></a>
+        <a class="session" href="/posts/go-proxy-libraries/"><span>8</span><strong>go-proxy</strong><i>×</i></a>
+        <a class="session active" href="/posts/pgx-proxy-remoteaddr/" aria-current="page"><span>9</span><strong>pgx-route</strong><i>×</i></a>
+        <a class="new-session" href="/#posts" aria-label="全部文章">+</a>
+      </nav>
+
+      <div class="terminal-screen post-screen">
+        <div class="p10k-prompt post-command">
+          <div class="p10k-context"><span class="prompt-rail">╭─</span><span class="prompt-segment host">shubo@lab</span><span class="prompt-segment path">~/posts</span><span class="prompt-ok">✓</span></div>
+          <div class="p10k-command"><span>╰─❯</span><code>cat pgx-proxy-remoteaddr.md | markdown-preview</code></div>
+        </div>
+
+        <article class="markdown-preview">
+          <header class="post-header">
+            <div class="post-label">POST / 008</div>
+            <h1>Go 的 pgx 走代理能查却不能取消？追踪 SOCKS5 和 HTTP CONNECT 的第三次拨号</h1>
+            <p class="post-deck">四条代理路径，两版 pgx。24 组查询都拿到了 42。只有追踪取消连接的去向，才看出 SOCKS 错误和 HTTP 502 背后是同一个地址问题。</p>
+            <div class="post-meta"><span><time datetime="2026-12-18">2026-12-18</time></span><span>Shubo</span><span>Go / PostgreSQL</span><a class="language" href="/posts/pgx-proxy-remoteaddr/en/" hreflang="en" lang="en">English</a></div>
+          </header>
+
+          <div class="post-content">
+            <p>一条 SOCKS5 错误把同一个地址打印了两遍。我在本机用 pgx v5.9.2 连 PostgreSQL，<code>SELECT 6 * 7</code> 刚返回 42。接着我试着用 <code>CancelRequest</code> 取消一条耗时查询，日志里出现了这一段。</p>
+<pre tabindex="0"><code class="language-text">socks connect tcp 127.0.0.1:52228-&gt;127.0.0.1:52228</code></pre>
+<p>52228 是 SOCKS5 的监听端口。数据库在代理那边叫 <code>db.invalid:5432</code>。我让 pgx 通过 SOCKS5 访问数据库，结果它让这台代理再连回自己。</p>
+<p><strong>如果你也在排查这个问题，先比较传进 <code>DialFunc</code> 的数据库地址和它返回的 <code>conn.RemoteAddr()</code>。</strong> pgx 取消一条正在运行的 SQL 时，会用后者再拨一次号。拿到首跳地址，取消连接就可能走错地方。</p>
+<aside class="post-note">我维护 <a href="https://github.com/shubolab/netproxy">netproxy</a>。这次我也给另外四个包各做了一组对照，只改交给 pgx 的地址。四种接法都能修好，<a href="#adapter">已有项目可以直接看适配代码</a>。</aside>
+<h2 id="trace">第三次拨号是谁发起的？</h2>
+<p>按 <a href="https://www.postgresql.org/docs/17/protocol-flow.html#PROTOCOL-FLOW-CANCELING-REQUESTS">PostgreSQL 协议</a>，客户端通过新连接递交取消请求，带上原会话的进程号和密钥。数据库处理后关掉这条连接。要确认查询是否被取消，还得回到执行它的那条连接。</p>
+<p>这就有了两次拨号。为了避免在 SQL 开始之前就发送取消，我在中间又加了一条观察连接。它从 <code>pg_stat_activity</code> 中找到执行会话的 PID，确认 <code>wait_event = 'PgSleep'</code> 后，测试才显式调用 <code>PgConn.CancelRequest(ctx)</code>。这样，在最后一跳可以看到三个目标。切换下面两组实测记录，留意第三行。</p>
+<figure class="trace">
+<fieldset>
+<legend>最后一跳收到的目标地址</legend>
+<input checked="" id="direct" name="address" type="radio"/><label for="direct">原拨号器</label>
+<input id="wrapped" name="address" type="radio"/><label for="wrapped">保留目标地址</label>
+<ol>
+<li><span>执行查询</span><code>db.invalid:5432</code></li>
+<li><span>观察会话</span><code>db.invalid:5432</code></li>
+<li><span>取消请求</span><code class="before">127.0.0.1:52228</code><code class="after">db.invalid:5432</code></li>
+</ol>
+<div aria-live="polite" class="outcome">
+<p class="before"><strong>3.002 s</strong> 代理拒绝了取消连接，原查询正常结束</p>
+<p class="after"><strong>5.110 ms</strong> 数据库取消了原查询 · <code>SQLSTATE 57014</code></p>
+</div>
+</fieldset>
+<figcaption>x/net/proxy · SOCKS5 · pgx v5.9.2 · 两次本地实验，端口由系统分配。</figcaption>
+</figure>
+<p>两个版本的 pgx 在 TCP 连接上都读 <code>RemoteAddr().Network()</code> 和 <code>RemoteAddr().String()</code>，再把它们传给配置好的 <code>DialFunc</code>。可以对照 <a href="https://github.com/jackc/pgx/blob/v5.9.2/pgconn/pgconn.go#L1039-L1055">v5.9.2</a> 和 <a href="https://github.com/jackc/pgx/blob/v5.13.0/pgconn/pgconn.go#L1162-L1178">v5.13.0</a> 的实现。这样设计有一个好处，连接经过故障切换选中某台机器后，驱动可以继续找那台机器。接入代理后，套接字的对端恰好是离客户端最近的代理。</p>
+<h2 id="routes">把两跳反过来，报错也变了</h2>
+<p>我想知道单个代理会不会出错，调换两跳顺序又会怎样。我给每条路径选了一种拨号器，让它先原样工作，再套上同一个 <code>RemoteAddr</code> 适配器，最后用相同协议顺序的 netproxy 复测。每条路径的代理服务端实现和允许访问的目标保持一致。</p>
+<table class="routes" role="table">
+<thead role="rowgroup">
+<tr role="row">
+<th role="columnheader" scope="col">原拨号器</th>
+<th role="columnheader" scope="col">从客户端出发的顺序</th>
+<th role="columnheader" scope="col">原样接入时的末跳错误</th>
+</tr>
+</thead>
+<tbody role="rowgroup">
+<tr role="row">
+<th role="rowheader" scope="row"><a href="https://pkg.go.dev/golang.org/x/net@v0.65.0/proxy">x/net/proxy</a> v0.65.0</th>
+<td data-label="从客户端出发的顺序" role="cell">SOCKS5</td>
+<td data-label="原样接入时的末跳错误" role="cell">SOCKS 返回 general failure</td>
+</tr>
+<tr role="row">
+<th role="rowheader" scope="row"><a href="https://pkg.go.dev/github.com/elastic/proxy-connect-dialer-go@v0.1.1">Elastic CONNECT dialer</a> v0.1.1</th>
+<td data-label="从客户端出发的顺序" role="cell">HTTP CONNECT</td>
+<td data-label="原样接入时的末跳错误" role="cell">HTTP 502</td>
+</tr>
+<tr role="row">
+<th role="rowheader" scope="row"><a href="https://pkg.go.dev/github.com/lemon4ksan/mach@v0.2.0/net/proxy">mach/net/proxy</a> v0.2.0</th>
+<td data-label="从客户端出发的顺序" role="cell">HTTP CONNECT → SOCKS5</td>
+<td data-label="原样接入时的末跳错误" role="cell">SOCKS 返回 general failure</td>
+</tr>
+<tr role="row">
+<th role="rowheader" scope="row"><a href="https://pkg.go.dev/github.com/djylb/netx@v0.0.0-20261212140403-bb36d5febdb8/proxydial">netx/proxydial</a> bb36d5f</th>
+<td data-label="从客户端出发的顺序" role="cell">SOCKS5 → HTTP CONNECT</td>
+<td data-label="原样接入时的末跳错误" role="cell">HTTP 502</td>
+</tr>
+</tbody>
+</table>
+<p>看最后两行。HTTP 在前时，客户端为取消查询建立的连接成功穿过了第一层 HTTP 隧道，到了 SOCKS5 才被拒绝。顺序倒过来，HTTP 代理成了拒绝请求的那一跳。这四行里，<strong>最后一跳的协议决定了这里看到的报错，首跳的地址解释了请求为什么走错</strong>。</p>
+<p>我为每个用例单独启动本机代理，服务端统一使用 netproxy v0.1.0 的 <code>netproxy.ServeSOCKS5</code> 和 <code>netproxy.HTTPHandler</code>。两跳时第一层只放行 <code>proxy.invalid:8080</code>。最后一层<a href="https://github.com/shubolab/shubolab.github.io/blob/main/posts/pgx-proxy-remoteaddr/lab/proxy_test.go#L29-L37">先记录目标</a>，再只放行 <code>db.invalid:5432</code>，映射到临时数据库。502 和 SOCKS 错误都由这条限制触发。换成其他放行规则，症状可能不同。</p>
+<p>四条路径、三种接法、两个 pgx 版本，共 24 组。我用 Go 1.27.5 和 PostgreSQL 14.18 在回环地址上运行，所有普通查询都拿到了 42。</p>
+<table class="routes" role="table">
+<thead role="rowgroup">
+<tr role="row">
+<th role="columnheader" scope="col">交给 pgx 的拨号器</th>
+<th role="columnheader" scope="col">取消时请求的目标</th>
+<th role="columnheader" scope="col">原连接上那条 <code>pg_sleep(3)</code> 的结果</th>
+</tr>
+</thead>
+<tbody role="rowgroup">
+<tr role="row">
+<th role="rowheader" scope="row">四个包原样接入</th>
+<td data-label="取消时请求的目标" role="cell">第一台代理</td>
+<td data-label="原连接上那条 pg_sleep(3) 的结果" role="cell">8/8 正常睡满三秒</td>
+</tr>
+<tr role="row">
+<th role="rowheader" scope="row">原拨号器加地址适配</th>
+<td data-label="取消时请求的目标" role="cell">数据库</td>
+<td data-label="原连接上那条 pg_sleep(3) 的结果" role="cell">8/8 返回 SQLSTATE 57014</td>
+</tr>
+<tr role="row">
+<th role="rowheader" scope="row"><a href="https://github.com/shubolab/netproxy/blob/v0.1.0/netproxy.go#L90-L114">netproxy v0.1.0</a> 同路径</th>
+<td data-label="取消时请求的目标" role="cell">数据库</td>
+<td data-label="原连接上那条 pg_sleep(3) 的结果" role="cell">8/8 返回 SQLSTATE 57014</td>
+</tr>
+</tbody>
+</table>
+<p><a href="https://www.postgresql.org/docs/17/errcodes-appendix.html">57014 表示 query_canceled</a>。实验关闭了数据库的 <code>statement_timeout</code>，在确认已经运行的查询上主动取消，再<a href="https://github.com/shubolab/shubolab.github.io/blob/main/posts/pgx-proxy-remoteaddr/lab/pgx_test.go#L92-L133">检查原查询的错误</a>。单独看到 <a href="https://pkg.go.dev/github.com/jackc/pgx/v5/pgconn#PgConn.CancelRequest">CancelRequest 返回 nil</a>，还不足以证明 SQL 已经停下。这组实验也没有用耗时给库排名。</p>
+<h2 id="adapter">只在 pgx 接收连接的地方保留目标地址</h2>
+<p>排查 TCP 连接时，我也想知道自己实际连了哪一台代理。所以我保留原拨号器，把包装放在最外层，等所有代理握手都完成再交给 pgx。这样其他调用者照旧能看到套接字对端。</p>
+<pre tabindex="0"><code class="language-go">func preserveTarget(dial pgconn.DialFunc) pgconn.DialFunc {
+    return func(ctx context.Context, network, addr string) (net.Conn, error) {
+        conn, err := dial(ctx, network, addr)
+        if err != nil {
+            return nil, err
+        }
+        return peerConn{Conn: conn, peer: tcpTarget(addr)}, nil
+    }
+}
+
+type peerConn struct {
+    net.Conn
+    peer net.Addr
+}
+
+func (c peerConn) RemoteAddr() net.Addr { return c.peer }
+
+type tcpTarget string
+
+func (t tcpTarget) Network() string { return "tcp" }
+func (t tcpTarget) String() string  { return string(t) }</code></pre>
+<p>这里的类型来自 <code>context</code>、<code>net</code> 和 <code>github.com/jackc/pgx/v5/pgconn</code>。假设 <code>dial</code> 是已经能接通数据库的代理拨号函数，单连接在 <code>pgx.ConnectConfig</code> 之前设 <code>cfg.DialFunc = preserveTarget(dial)</code>。连接池在 <code>pgxpool.NewWithConfig</code> 之前设 <code>cfg.ConnConfig.DialFunc = preserveTarget(dial)</code>。</p>
+<p>包装只处理本实验的 TCP 目标。嵌入 <code>net.Conn</code> 会隐藏 <code>CloseWrite</code> 等可选方法，如果别处依赖它们，需要逐一转发。<a href="https://github.com/shubolab/shubolab.github.io/blob/main/posts/pgx-proxy-remoteaddr/lab/dialers_test.go">实验里的四种拨号器</a>都用相同的包装。用 netproxy 组一条非空代理链时，库本身已经保留了最终目标，直接赋值 <code>cfg.DialFunc = chain.DialContext</code> 就可以。</p>
+<h2 id="backend">地址对了，为什么还要确认后端？</h2>
+<p><strong>代理端解析域名。</strong> 实验给 <code>LookupFunc</code> 配置了原样返回主机名的函数，代理收到的才是 <code>db.invalid</code>。如果 pgx 已经在本机把名字解析成 IP，包装器拿到的也是 IP。可参照 <a href="https://shubolab.github.io/netproxy/zh/pgx/">pgx 与 pgxpool 接入指南</a>选择在哪一端解析。</p>
+<p><strong>负载均衡。</strong> 同一个域名二次解析，可能选中不同实例。取消密钥属于执行查询的后端，另一台实例可能直接忽略请求。遇到三次目标地址一致、SQL 却没停，我会先核对两次实际落到的数据库实例，检查代理和负载均衡器的路由策略。</p>
+<p><strong>TLS。</strong> 这 24 组只在隔离的本机测试库关闭了 TLS。两个 pgx 版本对本次地址的处理一致，但 <a href="https://github.com/jackc/pgx/blob/v5.13.0/pgconn/pgconn.go#L1198-L1217">v5.13.0 的取消连接还有 TLS 分支</a>。生产环境要保留证书校验，并按实际加密与路由配置再测一次。</p>
+<h2 id="reproduce">自己复测</h2>
+<p>在装有 Go 1.27.5、C 编译器、Docker 和 OpenSSL 的机器上，从博客仓库根目录运行下面的命令。脚本默认启动一次性 PostgreSQL 17，运行两个 pgx 版本的测试，退出时清理容器。</p>
+<pre tabindex="0"><code class="language-sh">bash posts/pgx-proxy-remoteaddr/lab/check.sh</code></pre>
+<p>如果已经有本机测试库，可以按<a href="https://github.com/shubolab/shubolab.github.io/tree/main/posts/pgx-proxy-remoteaddr/lab">实验说明</a>设置 <code>NETPROXY_PG_PORT</code> 和 <code>NETPROXY_PG_PASSWORD</code>，也可以看 <a href="https://github.com/shubolab/shubolab.github.io/actions/workflows/pgx-remoteaddr.yml">PostgreSQL 17 工作流</a>。</p>
+<p>看日志时按子测试名找 <code>peer</code>、<code>targets</code>、<code>CancelRequest</code> 和 <code>queryErr</code>。原样接入组也应显示 PASS，因为它断言的是走错的地址被拒绝，原 SQL 跑完。若你带着自己的库来测，最值得留下的一条断言是原查询是否收到预期的数据库错误。</p>
+<p>如果你的应用只设置了客户端超时，可以先看<a href="/posts/pgx-proxy-cancel/">超时与显式取消的区别</a>。想给 HTTP 客户端设代理或对比不同层次的 Go 代理库，可以看<a href="/posts/go-proxy-libraries/">前一篇选型实验</a>。</p>
+
+            <div class="post-end">
+              <a href="/">cd ~</a>
+              <a href="/#posts">ls ../posts/</a>
+              <a class="language" href="/posts/pgx-proxy-remoteaddr/en/" hreflang="en" lang="en">English</a>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <footer class="terminal-footer"><span>pgx-proxy-remoteaddr.md</span><span>100%</span><span>(END)</span><a href="/">q: quit</a></footer>
+    </main>
+    <script>
+      const active = document.querySelector(".session.active");
+      const strip = active.parentElement;
+      strip.scrollLeft = Math.max(0, active.offsetLeft + active.offsetWidth - strip.clientWidth + 12);
+    </script>
+  </body>
+</html>

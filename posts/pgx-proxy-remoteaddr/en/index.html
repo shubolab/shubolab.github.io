@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Trace pgx CancelRequest through SOCKS5 and HTTP CONNECT. Test RemoteAddr and DialFunc in 24 PostgreSQL cases and fix the destination with a Go adapter." />
+    <meta name="author" content="Shubo" />
+    <meta name="theme-color" content="#080b09" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Why pgx queries work but CancelRequest fails through SOCKS5 or HTTP CONNECT" />
+    <meta property="og:description" content="Trace pgx CancelRequest through SOCKS5 and HTTP CONNECT. Test RemoteAddr and DialFunc in 24 PostgreSQL cases and fix the destination with a Go adapter." />
+    <meta property="og:url" content="https://shubolab.github.io/posts/pgx-proxy-remoteaddr/en/" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="article:published_time" content="2026-12-18" />
+    <link rel="canonical" href="https://shubolab.github.io/posts/pgx-proxy-remoteaddr/en/" />
+    <link rel="alternate" hreflang="zh-CN" href="https://shubolab.github.io/posts/pgx-proxy-remoteaddr/" />
+    <link rel="alternate" hreflang="en" href="https://shubolab.github.io/posts/pgx-proxy-remoteaddr/en/" />
+    <link rel="alternate" hreflang="x-default" href="https://shubolab.github.io/posts/pgx-proxy-remoteaddr/" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/posts/pgx-proxy-remoteaddr/article.css" />
+    <title>Why pgx queries work but CancelRequest fails through SOCKS5 or HTTP CONNECT — Shubo</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "Why pgx queries work but CancelRequest fails through SOCKS5 or HTTP CONNECT",
+        "description": "Trace pgx CancelRequest through SOCKS5 and HTTP CONNECT. Test RemoteAddr and DialFunc in 24 PostgreSQL cases and fix the destination with a Go adapter.",
+        "author": {
+          "@type": "Person",
+          "name": "Shubo",
+          "url": "https://shubolab.github.io/"
+        },
+        "inLanguage": "en",
+        "mainEntityOfPage": "https://shubolab.github.io/posts/pgx-proxy-remoteaddr/en/",
+        "url": "https://shubolab.github.io/posts/pgx-proxy-remoteaddr/en/",
+        "datePublished": "2026-12-18",
+        "translationOfWork": {
+          "@type": "TechArticle",
+          "url": "https://shubolab.github.io/posts/pgx-proxy-remoteaddr/",
+          "inLanguage": "zh-CN"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main class="terminal-window post-window route-post">
+      <header class="termux-header">
+        <a class="termux-brand" href="/"><span aria-hidden="true">$_</span><strong>Termux</strong></a>
+        <div class="termux-host">shubo@lab</div>
+        <a href="/#posts" class="termux-menu" aria-label="All posts">⋮</a>
+      </header>
+
+      <nav class="session-strip" aria-label="Terminal sessions">
+        <a class="session" href="/"><span>1</span><strong>~</strong><i>×</i></a>
+        <a class="session" href="/posts/ssh-alias-codex-routing/"><span>2</span><strong>ssh-alias</strong><i>×</i></a>
+        <a class="session" href="/posts/qq-pet-codex/"><span>3</span><strong>qq-pet</strong><i>×</i></a>
+        <a class="session" href="/posts/homelab-j1900/"><span>4</span><strong>homelab</strong><i>×</i></a>
+        <a class="session" href="/posts/server-2025-wsl2-boot/"><span>5</span><strong>srv2025</strong><i>×</i></a>
+        <a class="session" href="/posts/qnct-tahoe-hackintosh/"><span>6</span><strong>qnct-tahoe</strong><i>×</i></a>
+        <a class="session" href="/posts/pgx-proxy-cancel/en/"><span>7</span><strong>pgx-cancel</strong><i>×</i></a>
+        <a class="session" href="/posts/go-proxy-libraries/en/"><span>8</span><strong>go-proxy</strong><i>×</i></a>
+        <a class="session active" href="/posts/pgx-proxy-remoteaddr/en/" aria-current="page"><span>9</span><strong>pgx-route</strong><i>×</i></a>
+        <a class="new-session" href="/#posts" aria-label="All posts">+</a>
+      </nav>
+
+      <div class="terminal-screen post-screen">
+        <div class="p10k-prompt post-command">
+          <div class="p10k-context"><span class="prompt-rail">╭─</span><span class="prompt-segment host">shubo@lab</span><span class="prompt-segment path">~/posts</span><span class="prompt-ok">✓</span></div>
+          <div class="p10k-command"><span>╰─❯</span><code>cat pgx-proxy-remoteaddr.en.md | markdown-preview</code></div>
+        </div>
+
+        <article class="markdown-preview">
+          <header class="post-header">
+            <div class="post-label">POST / 008</div>
+            <h1>Why pgx queries work but CancelRequest fails through SOCKS5 or HTTP CONNECT</h1>
+            <p class="post-deck">Four proxy routes and two pgx versions. All 24 cases returned 42. Tracing one more connection tied a SOCKS error and an HTTP 502 to the same address mix-up.</p>
+            <div class="post-meta"><span><time datetime="2026-12-18">2026-12-18</time></span><span>Shubo</span><span>Go / PostgreSQL</span><a class="language" href="/posts/pgx-proxy-remoteaddr/" hreflang="zh-CN" lang="zh-CN">中文原文</a></div>
+          </header>
+
+          <div class="post-content">
+            <p>I noticed the same address twice in one SOCKS5 error. I had just run <code>SELECT 6 * 7</code> against PostgreSQL through pgx v5.9.2 and got 42. When I called <code>CancelRequest</code> on a longer query, this turned up in the log.</p>
+<pre tabindex="0"><code class="language-text">socks connect tcp 127.0.0.1:52228-&gt;127.0.0.1:52228</code></pre>
+<p>The SOCKS5 proxy was listening on port 52228. It knew my database as <code>db.invalid:5432</code>. Somehow I had asked that proxy to connect back to itself.</p>
+<p><strong>If you see this, compare the database address passed to <code>DialFunc</code> with <code>conn.RemoteAddr()</code> on the connection it returns.</strong> When pgx cancels an in-flight query, it dials the latter address. If that address belongs to the first proxy, the cancellation can go astray.</p>
+<aside class="post-note">I maintain <a href="https://github.com/shubolab/netproxy">netproxy</a>. I also ran a control for each of the other four packages, changing only the address reported to pgx. All four worked with <a href="#adapter">the same small adapter</a>.</aside>
+<h2 id="trace">Who made the third connection?</h2>
+<p>Under the <a href="https://www.postgresql.org/docs/17/protocol-flow.html#PROTOCOL-FLOW-CANCELING-REQUESTS">PostgreSQL protocol</a>, a client opens a fresh connection to send a cancel request with the original session’s process ID and secret key. The server processes the request and closes that connection. The outcome of the query comes back on the connection that issued it.</p>
+<p>That accounts for two connections. To avoid sending a cancel before the query started, I added an observer between them. It looked up the worker’s PID in <code>pg_stat_activity</code> and waited for <code>wait_event = 'PgSleep'</code>. Only then did the test explicitly call <code>PgConn.CancelRequest(ctx)</code>. The last proxy recorded three destinations. Switch between these two runs and watch the third one.</p>
+<figure class="trace">
+<fieldset>
+<legend>Targets seen by the last proxy</legend>
+<input checked="" id="direct" name="address" type="radio"/><label for="direct">Original dialer</label>
+<input id="wrapped" name="address" type="radio"/><label for="wrapped">Preserve target</label>
+<ol>
+<li><span>Worker</span><code>db.invalid:5432</code></li>
+<li><span>Observer</span><code>db.invalid:5432</code></li>
+<li><span>Cancel request</span><code class="before">127.0.0.1:52228</code><code class="after">db.invalid:5432</code></li>
+</ol>
+<div aria-live="polite" class="outcome">
+<p class="before"><strong>3.002 s</strong> Proxy refused the target. The query ran to completion.</p>
+<p class="after"><strong>5.110 ms</strong> PostgreSQL canceled the original query · <code>SQLSTATE 57014</code></p>
+</div>
+</fieldset>
+<figcaption>x/net/proxy · SOCKS5 · pgx v5.9.2 · Two local runs, with OS-assigned ports.</figcaption>
+</figure>
+<p>For TCP connections, both versions of pgx read <code>RemoteAddr().Network()</code> and <code>RemoteAddr().String()</code>, then pass them to the configured <code>DialFunc</code>. See <a href="https://github.com/jackc/pgx/blob/v5.9.2/pgconn/pgconn.go#L1039-L1055">v5.9.2</a> and <a href="https://github.com/jackc/pgx/blob/v5.13.0/pgconn/pgconn.go#L1162-L1178">v5.13.0</a>. After a failover this gives the driver a way to reach the server that actually accepted the connection. With a proxy, the immediate TCP peer is the first hop.</p>
+<h2 id="routes">Reverse the hops and the error changes</h2>
+<p>I wanted to know whether a single proxy was enough to reproduce this, and what happened if I reversed the two hops. For each route I picked a dialer, tried it unchanged, then wrapped it with the same <code>RemoteAddr</code> adapter. I also ran netproxy through the same sequence of protocols. I kept the server implementations and allowed destinations fixed for each route.</p>
+<table class="routes" role="table">
+<thead role="rowgroup">
+<tr role="row">
+<th role="columnheader" scope="col">Original dialer</th>
+<th role="columnheader" scope="col">Route from the client</th>
+<th role="columnheader" scope="col">Last-hop error with original dialer</th>
+</tr>
+</thead>
+<tbody role="rowgroup">
+<tr role="row">
+<th role="rowheader" scope="row"><a href="https://pkg.go.dev/golang.org/x/net@v0.65.0/proxy">x/net/proxy</a> v0.65.0</th>
+<td data-label="Route from the client" role="cell">SOCKS5</td>
+<td data-label="Last-hop error with original dialer" role="cell">SOCKS general failure</td>
+</tr>
+<tr role="row">
+<th role="rowheader" scope="row"><a href="https://pkg.go.dev/github.com/elastic/proxy-connect-dialer-go@v0.1.1">Elastic CONNECT dialer</a> v0.1.1</th>
+<td data-label="Route from the client" role="cell">HTTP CONNECT</td>
+<td data-label="Last-hop error with original dialer" role="cell">HTTP 502</td>
+</tr>
+<tr role="row">
+<th role="rowheader" scope="row"><a href="https://pkg.go.dev/github.com/lemon4ksan/mach@v0.2.0/net/proxy">mach/net/proxy</a> v0.2.0</th>
+<td data-label="Route from the client" role="cell">HTTP CONNECT → SOCKS5</td>
+<td data-label="Last-hop error with original dialer" role="cell">SOCKS general failure</td>
+</tr>
+<tr role="row">
+<th role="rowheader" scope="row"><a href="https://pkg.go.dev/github.com/djylb/netx@v0.0.0-20261212140403-bb36d5febdb8/proxydial">netx/proxydial</a> bb36d5f</th>
+<td data-label="Route from the client" role="cell">SOCKS5 → HTTP CONNECT</td>
+<td data-label="Last-hop error with original dialer" role="cell">HTTP 502</td>
+</tr>
+</tbody>
+</table>
+<p>Look at the last two rows. With HTTP first, the dial for cancellation made it through the HTTP tunnel before SOCKS5 rejected the target. In the other direction, HTTP rejected it. <strong>The last hop explained the error I saw. The first hop’s address explained why I saw it.</strong></p>
+<p>Each test started fresh listeners on loopback. All clients shared the same server implementations, <code>netproxy.ServeSOCKS5</code> and <code>netproxy.HTTPHandler</code> from netproxy v0.1.0. On a two-hop route the first proxy could reach only <code>proxy.invalid:8080</code>. The last proxy <a href="https://github.com/shubolab/shubolab.github.io/blob/main/posts/pgx-proxy-remoteaddr/lab/proxy_test.go#L29-L37">recorded the target</a> before checking it. It accepted only <code>db.invalid:5432</code>, which it mapped to the disposable database. This rule accounts for the 502 and SOCKS errors. A different policy could produce a different symptom.</p>
+<p>Four routes, three dialer configurations and two pgx versions gave me 24 cases. I ran them on loopback with Go 1.27.5 and PostgreSQL 14.18. Every ordinary query returned 42.</p>
+<table class="routes" role="table">
+<thead role="rowgroup">
+<tr role="row">
+<th role="columnheader" scope="col">Dialer passed to pgx</th>
+<th role="columnheader" scope="col">Destination on cancel</th>
+<th role="columnheader" scope="col">Outcome of the original <code>pg_sleep(3)</code></th>
+</tr>
+</thead>
+<tbody role="rowgroup">
+<tr role="row">
+<th role="rowheader" scope="row">Four packages, unchanged</th>
+<td data-label="Destination on cancel" role="cell">First proxy</td>
+<td data-label="Outcome of the original pg_sleep(3)" role="cell">8/8 slept the full three seconds</td>
+</tr>
+<tr role="row">
+<th role="rowheader" scope="row">Same dialers with address adapter</th>
+<td data-label="Destination on cancel" role="cell">Database</td>
+<td data-label="Outcome of the original pg_sleep(3)" role="cell">8/8 returned SQLSTATE 57014</td>
+</tr>
+<tr role="row">
+<th role="rowheader" scope="row"><a href="https://github.com/shubolab/netproxy/blob/v0.1.0/netproxy.go#L90-L114">netproxy v0.1.0</a> on matching routes</th>
+<td data-label="Destination on cancel" role="cell">Database</td>
+<td data-label="Outcome of the original pg_sleep(3)" role="cell">8/8 returned SQLSTATE 57014</td>
+</tr>
+</tbody>
+</table>
+<p><a href="https://www.postgresql.org/docs/17/errcodes-appendix.html">57014 means query_canceled</a>. I disabled <code>statement_timeout</code>, canceled a query known to be running and <a href="https://github.com/shubolab/shubolab.github.io/blob/main/posts/pgx-proxy-remoteaddr/lab/pgx_test.go#L92-L133">checked the worker’s error</a>. A <a href="https://pkg.go.dev/github.com/jackc/pgx/v5/pgconn#PgConn.CancelRequest">nil return from CancelRequest</a> alone cannot confirm that the query stopped. These tests say nothing about the relative speed of the dialers.</p>
+<h2 id="adapter">Preserve the target where pgx receives the connection</h2>
+<p>For TCP diagnostics I still want to know which local proxy I reached. I kept the original dialer and wrapped the finished tunnel just before handing it to pgx. Other callers can still see the underlying peer.</p>
+<pre tabindex="0"><code class="language-go">func preserveTarget(dial pgconn.DialFunc) pgconn.DialFunc {
+    return func(ctx context.Context, network, addr string) (net.Conn, error) {
+        conn, err := dial(ctx, network, addr)
+        if err != nil {
+            return nil, err
+        }
+        return peerConn{Conn: conn, peer: tcpTarget(addr)}, nil
+    }
+}
+
+type peerConn struct {
+    net.Conn
+    peer net.Addr
+}
+
+func (c peerConn) RemoteAddr() net.Addr { return c.peer }
+
+type tcpTarget string
+
+func (t tcpTarget) Network() string { return "tcp" }
+func (t tcpTarget) String() string  { return string(t) }</code></pre>
+<p>This snippet uses <code>context</code>, <code>net</code> and <code>github.com/jackc/pgx/v5/pgconn</code>. Given an existing proxy dial function <code>dial</code>, set <code>cfg.DialFunc = preserveTarget(dial)</code> before <code>pgx.ConnectConfig</code>. For a pool, set <code>cfg.ConnConfig.DialFunc = preserveTarget(dial)</code> before <code>pgxpool.NewWithConfig</code>.</p>
+<p>This wrapper handles the TCP targets used here. Embedding <code>net.Conn</code> hides optional methods such as <code>CloseWrite</code>. Forward them explicitly if needed. I used this adapter for <a href="https://github.com/shubolab/shubolab.github.io/blob/main/posts/pgx-proxy-remoteaddr/lab/dialers_test.go">all four dialers</a>. A nonempty netproxy chain already preserves the final target, so I can assign <code>cfg.DialFunc = chain.DialContext</code> directly.</p>
+<h2 id="backend">What if the target is right and the query keeps running?</h2>
+<p><strong>DNS at the proxy.</strong> My <code>LookupFunc</code> returned the hostname unchanged so the proxy saw <code>db.invalid</code>. If pgx resolves it locally before dialing, the wrapper receives the resulting IP. The <a href="https://shubolab.github.io/netproxy/en/pgx/">pgx and pgxpool examples</a> show where to choose who resolves the name.</p>
+<p><strong>Load balancing.</strong> Two lookups of one name can select different instances. The secret key belongs to the backend running the query. A different instance may silently ignore the cancel. If all three destinations match and the worker keeps running, I check which database instances the worker and cancel actually reached, including any proxy and load balancer decisions.</p>
+<p><strong>TLS.</strong> These 24 cases ran with TLS disabled on an isolated local database. The two versions of pgx selected addresses the same way here, but <a href="https://github.com/jackc/pgx/blob/v5.13.0/pgconn/pgconn.go#L1198-L1217">v5.13.0 also handles TLS on the cancel connection</a>. Keep certificate verification enabled in production and repeat the test with the actual encryption and routing settings.</p>
+<h2 id="reproduce">Reproduce the experiment</h2>
+<p>From the blog repository root, run the following command with Go 1.27.5, a C compiler, Docker and OpenSSL installed. By default the script starts a disposable PostgreSQL 17 instance, runs both pgx versions and removes the container on exit.</p>
+<pre tabindex="0"><code class="language-sh">bash posts/pgx-proxy-remoteaddr/lab/check.sh</code></pre>
+<p>For an existing local test database, set <code>NETPROXY_PG_PORT</code> and <code>NETPROXY_PG_PASSWORD</code> as described in the <a href="https://github.com/shubolab/shubolab.github.io/tree/main/posts/pgx-proxy-remoteaddr/lab">lab instructions</a>. You can also inspect the <a href="https://github.com/shubolab/shubolab.github.io/actions/workflows/pgx-remoteaddr.yml">PostgreSQL 17 workflow</a>.</p>
+<p>Group the log lines by subtest and look for <code>peer</code>, <code>targets</code>, <code>CancelRequest</code> and <code>queryErr</code>. The unchanged dialers should show PASS too. Those tests check that the proxy rejected the misdirected attempt and that the query finished normally. When testing your own setup, keep the assertion on the database error from the original query.</p>
+<p>If your application only sets a client deadline, see <a href="/posts/pgx-proxy-cancel/en/">my separate timeout experiment</a>. For HTTP clients and other proxy use cases, see <a href="/posts/go-proxy-libraries/en/">the Go library comparison</a>.</p>
+
+            <div class="post-end">
+              <a href="/">cd ~</a>
+              <a href="/#posts">ls ../posts/</a>
+              <a class="language" href="/posts/pgx-proxy-remoteaddr/" hreflang="zh-CN" lang="zh-CN">中文原文</a>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <footer class="terminal-footer"><span>pgx-proxy-remoteaddr.en.md</span><span>100%</span><span>(END)</span><a href="/">q: quit</a></footer>
+    </main>
+    <script>
+      const active = document.querySelector(".session.active");
+      const strip = active.parentElement;
+      strip.scrollLeft = Math.max(0, active.offsetLeft + active.offsetWidth - strip.clientWidth + 12);
+    </script>
+  </body>
+</html>
