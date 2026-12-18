@@ -18,7 +18,7 @@
     <link rel="alternate" hreflang="en" href="https://shubolab.github.io/posts/go-proxy-libraries/en/" />
     <link rel="alternate" hreflang="x-default" href="https://shubolab.github.io/posts/go-proxy-libraries/" />
     <link rel="stylesheet" href="/styles.css" />
-    <link rel="stylesheet" href="/posts/go-proxy-libraries/article.css" />
+    <link rel="stylesheet" href="/posts/go-proxy-libraries/article.css?v=2" />
     <title>Choosing a Go proxy library, from HTTP requests to pgx cancellation — Shubo</title>
     <script type="application/ld+json">
       {
@@ -83,39 +83,39 @@
 <p>Port 60528 belonged to <strong>the SOCKS5 listener at the start of the chain</strong>. Why would the second proxy try to connect back to the first? The answer starts with what the application expects a proxy library to hand back.</p>
 <aside class="post-note">I maintain <a href="https://github.com/shubolab/netproxy">netproxy</a>. I’ve included the versions, the <a href="https://github.com/shubolab/shubolab.github.io/tree/main/posts/go-proxy-libraries/lab">reproducible tests</a> and a small adapter that fixes the other chain for this workload.</aside>
 <h2 id="choose">Which part of the connection do you own?</h2>
-<table class="results">
+<table class="results" role="table">
 <thead>
-<tr>
+<tr role="row">
 <th scope="col">What I need to do</th>
 <th scope="col">Where I would start</th>
 <th scope="col">What the test checks</th>
 </tr>
 </thead>
-<tbody>
-<tr>
-<th scope="row">Reach an HTTPS origin through a proxy</th>
-<td><a href="https://pkg.go.dev/net/http#Transport">net/http</a></td>
-<td>CONNECT, verified origin TLS and a body of <code>hello over TLS</code></td>
+<tbody role="rowgroup">
+<tr role="row">
+<th role="rowheader" scope="row">Reach an HTTPS origin through a proxy</th>
+<td role="cell" data-label="Where I would start"><a href="https://pkg.go.dev/net/http#Transport">net/http</a></td>
+<td role="cell" data-label="What the test checks">CONNECT, verified origin TLS and a body of <code>hello over TLS</code></td>
 </tr>
-<tr>
-<th scope="row">Give a TCP client a SOCKS5 dialer</th>
-<td><a href="https://pkg.go.dev/golang.org/x/net/proxy">x/net/proxy</a></td>
-<td>The proxy receives a hostname and the origin echoes <code>ping</code></td>
+<tr role="row">
+<th role="rowheader" scope="row">Give a TCP client a SOCKS5 dialer</th>
+<td role="cell" data-label="Where I would start"><a href="https://pkg.go.dev/golang.org/x/net/proxy">x/net/proxy</a></td>
+<td role="cell" data-label="What the test checks">The proxy receives a hostname and the origin echoes <code>ping</code></td>
 </tr>
-<tr>
-<th scope="row">Run an HTTP proxy that edits request headers</th>
-<td><a href="https://github.com/elazarl/goproxy">elazarl/goproxy</a></td>
-<td>The origin echoes the value the proxy added to <code>X-Lab</code></td>
+<tr role="row">
+<th role="rowheader" scope="row">Run an HTTP proxy that edits request headers</th>
+<td role="cell" data-label="Where I would start"><a href="https://github.com/elazarl/goproxy">elazarl/goproxy</a></td>
+<td role="cell" data-label="What the test checks">The origin echoes the value the proxy added to <code>X-Lab</code></td>
 </tr>
-<tr>
-<th scope="row">Perform CONNECT on a stream I already opened</th>
-<td><a href="https://github.com/go-gost/x/tree/v0.34.2/connector/http">go-gost/x</a></td>
-<td>The same connector works over raw TCP and a SOCKS5 tunnel</td>
+<tr role="row">
+<th role="rowheader" scope="row">Perform CONNECT on a stream I already opened</th>
+<td role="cell" data-label="Where I would start"><a href="https://github.com/go-gost/x/tree/v0.34.2/connector/http">go-gost/x</a></td>
+<td role="cell" data-label="What the test checks">The same connector works over raw TCP and a SOCKS5 tunnel</td>
 </tr>
-<tr>
-<th scope="row">Give a database driver a single dial function for SOCKS5 followed by CONNECT</th>
-<td><a href="https://shubolab.github.io/netproxy/en/chain/">netproxy</a></td>
-<td>A two-hop TCP echo, the reported peer address and pgx cancellation</td>
+<tr role="row">
+<th role="rowheader" scope="row">Give a database driver a single dial function for SOCKS5 followed by CONNECT</th>
+<td role="cell" data-label="Where I would start"><a href="https://shubolab.github.io/netproxy/en/chain/">netproxy</a></td>
+<td role="cell" data-label="What the test checks">A two-hop TCP echo, the reported peer address and pgx cancellation</td>
 </tr>
 </tbody>
 </table>
@@ -155,29 +155,29 @@ func (t tcpTarget) Network() string { return "tcp" }
 func (t tcpTarget) String() string  { return string(t) }</code></pre>
 <pre tabindex="0"><code class="language-go">// Inside DialFunc, after dial(ctx, network, addr) succeeds
 return peerConn{Conn: conn, peer: tcpTarget(addr)}, nil</code></pre>
-<table class="results">
+<table class="results" role="table">
 <thead>
-<tr>
+<tr role="row">
 <th scope="col">Dialer used by pgx v5.9.2</th>
 <th scope="col">Last CONNECT target on cancel</th>
 <th scope="col">Outcome on the original connection</th>
 </tr>
 </thead>
-<tbody>
-<tr>
-<th scope="row">x/net + GOST as wired above</th>
-<td>SOCKS5 listener</td>
-<td>Cancel connection got 502. Query finished normally after about 3 s.</td>
+<tbody role="rowgroup">
+<tr role="row">
+<th role="rowheader" scope="row">x/net + GOST as wired above</th>
+<td role="cell" data-label="Last CONNECT target on cancel">SOCKS5 listener</td>
+<td role="cell" data-label="Outcome on the original connection">Cancel connection got 502. Query finished normally after about 3 s.</td>
 </tr>
-<tr>
-<th scope="row">Same chain with the wrapper</th>
-<td><code>db.invalid:5432</code></td>
-<td>PostgreSQL returned <code>57014</code> after about 5 ms.</td>
+<tr role="row">
+<th role="rowheader" scope="row">Same chain with the wrapper</th>
+<td role="cell" data-label="Last CONNECT target on cancel"><code>db.invalid:5432</code></td>
+<td role="cell" data-label="Outcome on the original connection">PostgreSQL returned <code>57014</code> after about 5 ms.</td>
 </tr>
-<tr>
-<th scope="row">netproxy.Chain</th>
-<td><code>db.invalid:5432</code></td>
-<td>PostgreSQL returned <code>57014</code> after about 5 ms.</td>
+<tr role="row">
+<th role="rowheader" scope="row">netproxy.Chain</th>
+<td role="cell" data-label="Last CONNECT target on cancel"><code>db.invalid:5432</code></td>
+<td role="cell" data-label="Outcome on the original connection">PostgreSQL returned <code>57014</code> after about 5 ms.</td>
 </tr>
 </tbody>
 </table>
@@ -187,44 +187,44 @@ return peerConn{Conn: conn, peer: tcpTarget(addr)}, nil</code></pre>
 <p>I configured <code>pgx.ConnConfig.LookupFunc</code> to return the database hostname unchanged. That prevents a local lookup of <code>db.invalid</code>. SOCKS5 resolves the HTTP proxy, then the HTTP proxy resolves the database. In a real deployment the second connection must also reach the backend handling the first query. A hostname alone cannot enforce that on a load balancer.</p>
 <p>This disposable PostgreSQL fixture disables TLS on loopback. For a real database I would keep the certificate hostname in the connection string and use a trusted CA with <code>sslmode=verify-full</code>. See the <a href="https://shubolab.github.io/netproxy/en/pgx/">pgx and pgxpool examples</a>. With <a href="https://shubolab.github.io/netproxy/en/databases/">Redis and MySQL</a>, even the point at which to start TLS differs between drivers.</p>
 <h2 id="modules">How many modules do these imports bring in?</h2>
-<table class="results">
+<table class="results" role="table">
 <thead>
-<tr>
+<tr role="row">
 <th scope="col">Imports</th>
 <th scope="col">Version</th>
 <th scope="col">Non-standard modules</th>
 </tr>
 </thead>
-<tbody>
-<tr>
-<th scope="row">net/http</th>
-<td>Go 1.27.5</td>
-<td>0</td>
+<tbody role="rowgroup">
+<tr role="row">
+<th role="rowheader" scope="row">net/http</th>
+<td role="cell" data-label="Version">Go 1.27.5</td>
+<td role="cell" data-label="Non-standard modules">0</td>
 </tr>
-<tr>
-<th scope="row">x/net/proxy</th>
-<td>v0.65.0</td>
-<td>1</td>
+<tr role="row">
+<th role="rowheader" scope="row">x/net/proxy</th>
+<td role="cell" data-label="Version">v0.65.0</td>
+<td role="cell" data-label="Non-standard modules">1</td>
 </tr>
-<tr>
-<th scope="row">elazarl/goproxy</th>
-<td>v1.9.5</td>
-<td>3</td>
+<tr role="row">
+<th role="rowheader" scope="row">elazarl/goproxy</th>
+<td role="cell" data-label="Version">v1.9.5</td>
+<td role="cell" data-label="Non-standard modules">3</td>
 </tr>
-<tr>
-<th scope="row">GOST HTTP connector</th>
-<td>x v0.34.2 + core v0.6.1</td>
-<td>19</td>
+<tr role="row">
+<th role="rowheader" scope="row">GOST HTTP connector</th>
+<td role="cell" data-label="Version">x v0.34.2 + core v0.6.1</td>
+<td role="cell" data-label="Non-standard modules">19</td>
 </tr>
-<tr>
-<th scope="row">shubolab/netproxy</th>
-<td>v0.1.0</td>
-<td>1</td>
+<tr role="row">
+<th role="rowheader" scope="row">shubolab/netproxy</th>
+<td role="cell" data-label="Version">v0.1.0</td>
+<td role="cell" data-label="Non-standard modules">1</td>
 </tr>
-<tr>
-<th scope="row">x/net + GOST</th>
-<td>Same pins</td>
-<td>20</td>
+<tr role="row">
+<th role="rowheader" scope="row">x/net + GOST</th>
+<td role="cell" data-label="Version">Same pins</td>
+<td role="cell" data-label="Non-standard modules">20</td>
 </tr>
 </tbody>
 </table>
@@ -235,7 +235,7 @@ return peerConn{Conn: conn, peer: tcpTarget(addr)}, nil</code></pre>
 cd shubolab.github.io/posts/go-proxy-libraries/lab
 go test -count=1 -v ./...
 sh modules.sh</code></pre>
-<p>Without database settings the HTTP and TCP cases run and <code>TestPostgreSQL</code> skips. Follow the <a href="https://github.com/shubolab/shubolab.github.io/tree/main/posts/go-proxy-libraries/lab">lab instructions</a> for a disposable instance, or inspect the <a href="https://github.com/shubolab/shubolab.github.io/actions/workflows/proxy-lab.yml">PostgreSQL 17 run in GitHub Actions</a>.</p>
+<p>Without database settings the HTTP and TCP cases run and <code>TestPostgreSQL</code> skips. Follow the <a href="https://github.com/shubolab/shubolab.github.io/tree/main/posts/go-proxy-libraries/lab">lab instructions</a> for a disposable instance, or inspect the <a href="https://github.com/shubolab/shubolab.github.io/actions/runs/50220404658">PostgreSQL 17 run in GitHub Actions</a>.</p>
 <p>When I change a dialer now, I draw the connection that’s easiest to overlook. In this pgx test that’s the third CONNECT, the one made while a query is already running.</p>
 
             <div class="post-end">

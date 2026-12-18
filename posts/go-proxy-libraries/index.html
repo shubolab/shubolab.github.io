@@ -18,7 +18,7 @@
     <link rel="alternate" hreflang="en" href="https://shubolab.github.io/posts/go-proxy-libraries/en/" />
     <link rel="alternate" hreflang="x-default" href="https://shubolab.github.io/posts/go-proxy-libraries/" />
     <link rel="stylesheet" href="/styles.css" />
-    <link rel="stylesheet" href="/posts/go-proxy-libraries/article.css" />
+    <link rel="stylesheet" href="/posts/go-proxy-libraries/article.css?v=2" />
     <title>Go 代理库怎么选？从 HTTP 请求到 pgx 查询取消 — Shubo</title>
     <script type="application/ld+json">
       {
@@ -78,39 +78,39 @@
 <p>60528 是那次运行里 <strong>SOCKS5 代理自己监听的端口</strong>。为什么第二跳会被要求回头连第一跳？要回答这个问题，得先看调用方要从“代理库”手里拿到什么。</p>
 <aside class="post-note">我维护 <a href="https://github.com/shubolab/netproxy">netproxy</a>。下面列出用到的版本、各自适合做的事，以及给另一套方案补上十几行适配代码后的结果。<a href="https://github.com/shubolab/shubolab.github.io/tree/main/posts/go-proxy-libraries/lab">完整实验代码</a>可以独立运行。</aside>
 <h2 id="choose">先看调用方要什么</h2>
-<table class="results">
+<table class="results" role="table">
 <thead>
-<tr>
+<tr role="row">
 <th scope="col">我正在做的事</th>
 <th scope="col">我会先用</th>
 <th scope="col">实验中实际检查了什么</th>
 </tr>
 </thead>
-<tbody>
-<tr>
-<th scope="row">让一个 Go HTTP 客户端经过代理访问 HTTPS</th>
-<td><a href="https://pkg.go.dev/net/http#Transport">net/http</a></td>
-<td>CONNECT 之后校验目标证书，读到 <code>hello over TLS</code></td>
+<tbody role="rowgroup">
+<tr role="row">
+<th role="rowheader" scope="row">让一个 Go HTTP 客户端经过代理访问 HTTPS</th>
+<td role="cell" data-label="我会先用"><a href="https://pkg.go.dev/net/http#Transport">net/http</a></td>
+<td role="cell" data-label="实验中实际检查了什么">CONNECT 之后校验目标证书，读到 <code>hello over TLS</code></td>
 </tr>
-<tr>
-<th scope="row">让已有 TCP 客户端经过一台 SOCKS5</th>
-<td><a href="https://pkg.go.dev/golang.org/x/net/proxy">x/net/proxy</a></td>
-<td>给代理传域名，目标回显 <code>ping</code></td>
+<tr role="row">
+<th role="rowheader" scope="row">让已有 TCP 客户端经过一台 SOCKS5</th>
+<td role="cell" data-label="我会先用"><a href="https://pkg.go.dev/golang.org/x/net/proxy">x/net/proxy</a></td>
+<td role="cell" data-label="实验中实际检查了什么">给代理传域名，目标回显 <code>ping</code></td>
 </tr>
-<tr>
-<th scope="row">自己监听一个 HTTP 代理端口，按请求改头</th>
-<td><a href="https://github.com/elazarl/goproxy">elazarl/goproxy</a></td>
-<td>代理设置 <code>X-Lab</code>，目标回显这个值</td>
+<tr role="row">
+<th role="rowheader" scope="row">自己监听一个 HTTP 代理端口，按请求改头</th>
+<td role="cell" data-label="我会先用"><a href="https://github.com/elazarl/goproxy">elazarl/goproxy</a></td>
+<td role="cell" data-label="实验中实际检查了什么">代理设置 <code>X-Lab</code>，目标回显这个值</td>
 </tr>
-<tr>
-<th scope="row">已有一条流，还要在上面做 CONNECT</th>
-<td><a href="https://github.com/go-gost/x/tree/v0.34.2/connector/http">go-gost/x</a></td>
-<td>在 TCP 和 SOCKS5 提供的两种流上分别完成 CONNECT</td>
+<tr role="row">
+<th role="rowheader" scope="row">已有一条流，还要在上面做 CONNECT</th>
+<td role="cell" data-label="我会先用"><a href="https://github.com/go-gost/x/tree/v0.34.2/connector/http">go-gost/x</a></td>
+<td role="cell" data-label="实验中实际检查了什么">在 TCP 和 SOCKS5 提供的两种流上分别完成 CONNECT</td>
 </tr>
-<tr>
-<th scope="row">把 SOCKS5、HTTP CONNECT 串成一个数据库拨号函数</th>
-<td><a href="https://shubolab.github.io/netproxy/zh/chain/">netproxy</a></td>
-<td>测试双跳 TCP 回显、目标地址和 pgx 取消</td>
+<tr role="row">
+<th role="rowheader" scope="row">把 SOCKS5、HTTP CONNECT 串成一个数据库拨号函数</th>
+<td role="cell" data-label="我会先用"><a href="https://shubolab.github.io/netproxy/zh/chain/">netproxy</a></td>
+<td role="cell" data-label="实验中实际检查了什么">测试双跳 TCP 回显、目标地址和 pgx 取消</td>
 </tr>
 </tbody>
 </table>
@@ -150,29 +150,29 @@ func (t tcpTarget) Network() string { return "tcp" }
 func (t tcpTarget) String() string  { return string(t) }</code></pre>
 <pre tabindex="0"><code class="language-go">// Inside DialFunc, after dial(ctx, network, addr) succeeds
 return peerConn{Conn: conn, peer: tcpTarget(addr)}, nil</code></pre>
-<table class="results">
+<table class="results" role="table">
 <thead>
-<tr>
+<tr role="row">
 <th scope="col">pgx v5.9.2 的拨号器</th>
 <th scope="col">取消时最后一跳收到的地址</th>
 <th scope="col">原查询的结局</th>
 </tr>
 </thead>
-<tbody>
-<tr>
-<th scope="row">x/net + GOST 原样组合</th>
-<td>SOCKS5 监听地址</td>
-<td>取消连接收到 502，原查询正常跑完，约 3 秒</td>
+<tbody role="rowgroup">
+<tr role="row">
+<th role="rowheader" scope="row">x/net + GOST 原样组合</th>
+<td role="cell" data-label="取消时最后一跳收到的地址">SOCKS5 监听地址</td>
+<td role="cell" data-label="原查询的结局">取消连接收到 502，原查询正常跑完，约 3 秒</td>
 </tr>
-<tr>
-<th scope="row">同一组合加上面的包装</th>
-<td><code>db.invalid:5432</code></td>
-<td>PostgreSQL 返回 <code>57014</code>，约 5 毫秒</td>
+<tr role="row">
+<th role="rowheader" scope="row">同一组合加上面的包装</th>
+<td role="cell" data-label="取消时最后一跳收到的地址"><code>db.invalid:5432</code></td>
+<td role="cell" data-label="原查询的结局">PostgreSQL 返回 <code>57014</code>，约 5 毫秒</td>
 </tr>
-<tr>
-<th scope="row">netproxy.Chain</th>
-<td><code>db.invalid:5432</code></td>
-<td>PostgreSQL 返回 <code>57014</code>，约 5 毫秒</td>
+<tr role="row">
+<th role="rowheader" scope="row">netproxy.Chain</th>
+<td role="cell" data-label="取消时最后一跳收到的地址"><code>db.invalid:5432</code></td>
+<td role="cell" data-label="原查询的结局">PostgreSQL 返回 <code>57014</code>，约 5 毫秒</td>
 </tr>
 </tbody>
 </table>
@@ -182,44 +182,44 @@ return peerConn{Conn: conn, peer: tcpTarget(addr)}, nil</code></pre>
 <p>这次测试里，我把 <code>pgx.ConnConfig.LookupFunc</code> 配成原样返回数据库名，避免本机先查 <code>db.invalid</code>。SOCKS5 负责解析 HTTP 代理名，HTTP 代理负责解析数据库名。真实部署中还要保证两次数据库连接落到同一后端。保留主机名无法约束负载均衡器。</p>
 <p>临时 PostgreSQL 测试只在本机回环地址上关闭了 TLS。接生产库时保留证书里的主机名，并使用受信任的 CA 和 <code>sslmode=verify-full</code>。这里有<a href="https://shubolab.github.io/netproxy/zh/pgx/">单连接与 pgxpool 两种配置</a>。如果用的是 Redis 或 MySQL，<a href="https://shubolab.github.io/netproxy/zh/databases/">握手发生的位置也不一样</a>。</p>
 <h2 id="modules">这些写法会带进多少依赖？</h2>
-<table class="results">
+<table class="results" role="table">
 <thead>
-<tr>
+<tr role="row">
 <th scope="col">导入范围</th>
 <th scope="col">版本</th>
 <th scope="col">非标准库模块数</th>
 </tr>
 </thead>
-<tbody>
-<tr>
-<th scope="row">net/http</th>
-<td>Go 1.27.5</td>
-<td>0</td>
+<tbody role="rowgroup">
+<tr role="row">
+<th role="rowheader" scope="row">net/http</th>
+<td role="cell" data-label="版本">Go 1.27.5</td>
+<td role="cell" data-label="非标准库模块数">0</td>
 </tr>
-<tr>
-<th scope="row">x/net/proxy</th>
-<td>v0.65.0</td>
-<td>1</td>
+<tr role="row">
+<th role="rowheader" scope="row">x/net/proxy</th>
+<td role="cell" data-label="版本">v0.65.0</td>
+<td role="cell" data-label="非标准库模块数">1</td>
 </tr>
-<tr>
-<th scope="row">elazarl/goproxy</th>
-<td>v1.9.5</td>
-<td>3</td>
+<tr role="row">
+<th role="rowheader" scope="row">elazarl/goproxy</th>
+<td role="cell" data-label="版本">v1.9.5</td>
+<td role="cell" data-label="非标准库模块数">3</td>
 </tr>
-<tr>
-<th scope="row">GOST HTTP connector</th>
-<td>x v0.34.2 + core v0.6.1</td>
-<td>19</td>
+<tr role="row">
+<th role="rowheader" scope="row">GOST HTTP connector</th>
+<td role="cell" data-label="版本">x v0.34.2 + core v0.6.1</td>
+<td role="cell" data-label="非标准库模块数">19</td>
 </tr>
-<tr>
-<th scope="row">shubolab/netproxy</th>
-<td>v0.1.0</td>
-<td>1</td>
+<tr role="row">
+<th role="rowheader" scope="row">shubolab/netproxy</th>
+<td role="cell" data-label="版本">v0.1.0</td>
+<td role="cell" data-label="非标准库模块数">1</td>
 </tr>
-<tr>
-<th scope="row">x/net + GOST</th>
-<td>同上</td>
-<td>20</td>
+<tr role="row">
+<th role="rowheader" scope="row">x/net + GOST</th>
+<td role="cell" data-label="版本">同上</td>
+<td role="cell" data-label="非标准库模块数">20</td>
 </tr>
 </tbody>
 </table>
@@ -230,7 +230,7 @@ return peerConn{Conn: conn, peer: tcpTarget(addr)}, nil</code></pre>
 cd shubolab.github.io/posts/go-proxy-libraries/lab
 go test -count=1 -v ./...
 sh modules.sh</code></pre>
-<p>不设置数据库环境变量时，HTTP 和 TCP 用例会运行，<code>TestPostgreSQL</code> 会跳过。要复现三组取消行为，按<a href="https://github.com/shubolab/shubolab.github.io/tree/main/posts/go-proxy-libraries/lab">实验说明</a>准备临时 PostgreSQL，也可以看 <a href="https://github.com/shubolab/shubolab.github.io/actions/workflows/proxy-lab.yml">GitHub Actions 的 PostgreSQL 17 测试</a>。</p>
+<p>不设置数据库环境变量时，HTTP 和 TCP 用例会运行，<code>TestPostgreSQL</code> 会跳过。要复现三组取消行为，按<a href="https://github.com/shubolab/shubolab.github.io/tree/main/posts/go-proxy-libraries/lab">实验说明</a>准备临时 PostgreSQL，也可以看 <a href="https://github.com/shubolab/shubolab.github.io/actions/runs/50220404658">GitHub Actions 的 PostgreSQL 17 测试</a>。</p>
 <p>如果现在给一个已有项目换代理，我会先把最容易遗漏的那条连接画出来。对 pgx 来说，是取消一条已经在跑的 SQL 时，第三次 CONNECT 发去了哪里。</p>
 
             <div class="post-end">
