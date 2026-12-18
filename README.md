@@ -14,7 +14,7 @@ Shubo 的个人 About 与博客站点，使用接近真实 shell 的 Termux 多�
 
 [Go 代理库选型实验](posts/go-proxy-libraries/lab)有独立 Go 模块，参阅其中的复现命令。静态页面不依赖 Go。实验代码变更时，GitHub Actions 另行运行回环测试和 PostgreSQL 17 对照。
 
-[pgx 取消请求的 24 组对照](posts/pgx-proxy-remoteaddr/lab)对两版 pgx 跑相同测试。博客首页保留 Google 所有权验证标记，根目录的 IndexNow 文本文件供搜索引擎验证公开网址提交。
+[pgx 取消请求的 24 组对照](posts/pgx-proxy-remoteaddr/lab)对两版 pgx 跑相同测试。请在博客首页保留 Google 和 Bing 的站点所有权验证标记，根目录的 IndexNow 文本文件供搜索引擎验证公开网址提交。
 
 ## 本地预览
 
