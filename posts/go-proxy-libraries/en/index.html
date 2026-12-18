@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Compare net/http, x/net/proxy, elazarl/goproxy, go-gost and netproxy with runnable Go tests for SOCKS5, HTTP CONNECT, proxy chains and pgx cancellation." />
+    <meta name="author" content="Shubo" />
+    <meta name="theme-color" content="#080b09" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Choosing a Go proxy library, from HTTP requests to pgx cancellation" />
+    <meta property="og:description" content="Compare net/http, x/net/proxy, elazarl/goproxy, go-gost and netproxy with runnable Go tests for SOCKS5, HTTP CONNECT, proxy chains and pgx cancellation." />
+    <meta property="og:url" content="https://shubolab.github.io/posts/go-proxy-libraries/en/" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="article:published_time" content="2026-12-18" />
+    <link rel="canonical" href="https://shubolab.github.io/posts/go-proxy-libraries/en/" />
+    <link rel="alternate" hreflang="zh-CN" href="https://shubolab.github.io/posts/go-proxy-libraries/" />
+    <link rel="alternate" hreflang="en" href="https://shubolab.github.io/posts/go-proxy-libraries/en/" />
+    <link rel="alternate" hreflang="x-default" href="https://shubolab.github.io/posts/go-proxy-libraries/" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/posts/go-proxy-libraries/article.css" />
+    <title>Choosing a Go proxy library, from HTTP requests to pgx cancellation — Shubo</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "Choosing a Go proxy library, from HTTP requests to pgx cancellation",
+        "description": "Compare net/http, x/net/proxy, elazarl/goproxy, go-gost and netproxy with runnable Go tests for SOCKS5, HTTP CONNECT, proxy chains and pgx cancellation.",
+        "author": {
+          "@type": "Person",
+          "name": "Shubo",
+          "url": "https://shubolab.github.io/"
+        },
+        "inLanguage": "en",
+        "mainEntityOfPage": "https://shubolab.github.io/posts/go-proxy-libraries/en/",
+        "url": "https://shubolab.github.io/posts/go-proxy-libraries/en/",
+        "datePublished": "2026-12-18",
+        "translationOfWork": {
+          "@type": "TechArticle",
+          "url": "https://shubolab.github.io/posts/go-proxy-libraries/",
+          "inLanguage": "zh-CN"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main class="terminal-window post-window comparison-post">
+      <header class="termux-header">
+        <a class="termux-brand" href="/"><span aria-hidden="true">$_</span><strong>Termux</strong></a>
+        <div class="termux-host">shubo@lab</div>
+        <a href="/#posts" class="termux-menu" aria-label="All posts">⋮</a>
+      </header>
+
+      <nav class="session-strip" aria-label="Terminal sessions">
+        <a class="session" href="/"><span>1</span><strong>~</strong><i>×</i></a>
+        <a class="session" href="/posts/ssh-alias-codex-routing/"><span>2</span><strong>ssh-alias</strong><i>×</i></a>
+        <a class="session" href="/posts/qq-pet-codex/"><span>3</span><strong>qq-pet</strong><i>×</i></a>
+        <a class="session" href="/posts/homelab-j1900/"><span>4</span><strong>homelab</strong><i>×</i></a>
+        <a class="session" href="/posts/server-2025-wsl2-boot/"><span>5</span><strong>srv2025</strong><i>×</i></a>
+        <a class="session" href="/posts/qnct-tahoe-hackintosh/"><span>6</span><strong>qnct-tahoe</strong><i>×</i></a>
+        <a class="session" href="/posts/pgx-proxy-cancel/en/"><span>7</span><strong>pgx-cancel</strong><i>×</i></a>
+        <a class="session active" href="/posts/go-proxy-libraries/en/" aria-current="page"><span>8</span><strong>go-proxy</strong><i>×</i></a>
+        <a class="new-session" href="/#posts" aria-label="All posts">+</a>
+      </nav>
+
+      <div class="terminal-screen post-screen">
+        <div class="p10k-prompt post-command">
+          <div class="p10k-context"><span class="prompt-rail">╭─</span><span class="prompt-segment host">shubo@lab</span><span class="prompt-segment path">~/posts</span><span class="prompt-ok">✓</span></div>
+          <div class="p10k-command"><span>╰─❯</span><code>cat go-proxy-libraries.en.md | markdown-preview</code></div>
+        </div>
+
+        <article class="markdown-preview">
+          <header class="post-header">
+            <div class="post-label">POST / 007</div>
+            <h1>Choosing a Go proxy library, from HTTP requests to pgx cancellation</h1>
+            <p class="post-deck">Five options, two proxy chains and three PostgreSQL cases. Both chains echoed the same four bytes. They disagreed about where to send the next connection.</p>
+            <div class="post-meta"><span><time datetime="2026-12-18">2026-12-18</time></span><span>Shubo</span><span>Go / Networking</span><a class="language" href="/posts/go-proxy-libraries/" hreflang="zh-CN" lang="zh-CN">中文原文</a></div>
+          </header>
+
+          <div class="post-content">
+            <p>I gave two Go dialers the same job. Both connected to PostgreSQL through SOCKS5 and HTTP CONNECT. Both returned 42 for <code>SELECT 6 * 7</code>. Then I ran <code>pg_sleep(3)</code>, waited for the backend to fall asleep and asked pgx to cancel it. In one run the second proxy received this request.</p>
+<pre tabindex="0"><code class="language-text">CONNECT 127.0.0.1:60528 HTTP/1.1</code></pre>
+<p>Port 60528 belonged to <strong>the SOCKS5 listener at the start of the chain</strong>. Why would the second proxy try to connect back to the first? The answer starts with what the application expects a proxy library to hand back.</p>
+<aside class="post-note">I maintain <a href="https://github.com/shubolab/netproxy">netproxy</a>. I’ve included the versions, the <a href="https://github.com/shubolab/shubolab.github.io/tree/main/posts/go-proxy-libraries/lab">reproducible tests</a> and a small adapter that fixes the other chain for this workload.</aside>
+<h2 id="choose">Which part of the connection do you own?</h2>
+<table class="results">
+<thead>
+<tr>
+<th scope="col">What I need to do</th>
+<th scope="col">Where I would start</th>
+<th scope="col">What the test checks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">Reach an HTTPS origin through a proxy</th>
+<td><a href="https://pkg.go.dev/net/http#Transport">net/http</a></td>
+<td>CONNECT, verified origin TLS and a body of <code>hello over TLS</code></td>
+</tr>
+<tr>
+<th scope="row">Give a TCP client a SOCKS5 dialer</th>
+<td><a href="https://pkg.go.dev/golang.org/x/net/proxy">x/net/proxy</a></td>
+<td>The proxy receives a hostname and the origin echoes <code>ping</code></td>
+</tr>
+<tr>
+<th scope="row">Run an HTTP proxy that edits request headers</th>
+<td><a href="https://github.com/elazarl/goproxy">elazarl/goproxy</a></td>
+<td>The origin echoes the value the proxy added to <code>X-Lab</code></td>
+</tr>
+<tr>
+<th scope="row">Perform CONNECT on a stream I already opened</th>
+<td><a href="https://github.com/go-gost/x/tree/v0.34.2/connector/http">go-gost/x</a></td>
+<td>The same connector works over raw TCP and a SOCKS5 tunnel</td>
+</tr>
+<tr>
+<th scope="row">Give a database driver a single dial function for SOCKS5 followed by CONNECT</th>
+<td><a href="https://shubolab.github.io/netproxy/en/chain/">netproxy</a></td>
+<td>A two-hop TCP echo, the reported peer address and pgx cancellation</td>
+</tr>
+</tbody>
+</table>
+<p>For an HTTP client with a single proxy, I would stop at the first row. The standard library’s <code>Transport.Proxy</code> accepts HTTP, HTTPS and SOCKS5 proxy URLs. These two lines come from the HTTPS test. Cloning the transport supplied by <code>httptest.NewTLSServer</code> keeps its trust configuration for the temporary origin.</p>
+<pre tabindex="0"><code class="language-go">tr := origin.Client().Transport.(*http.Transport).Clone()
+tr.Proxy = http.ProxyURL(&amp;url.URL{Scheme: "http", Host: hop})</code></pre>
+<p>Running an HTTP proxy brings a different question. Where do I get to see the request? In the <a href="https://github.com/shubolab/shubolab.github.io/blob/main/posts/go-proxy-libraries/lab/proxy_test.go#L98-L119">goproxy test</a> I installed a handler with <code>OnRequest().DoFunc</code>. The server echoed <code>set by goproxy</code>. The test explicitly rejects CONNECT. It illustrates rewriting a plain HTTP header and makes no claim about reading traffic inside an encrypted tunnel.</p>
+<p>If a desktop tool only accepts an HTTP proxy setting and the upstream speaks SOCKS5, try a <a href="https://shubolab.github.io/netproxy/en/http-to-socks5/">local HTTP listener backed by a SOCKS5 dialer</a>. For Go module downloads, see <a href="https://go.dev/ref/mod#environment-variables">GOPROXY</a> instead.</p>
+<h2 id="chain">Two ways to open the same tunnel</h2>
+<p>I started with four bytes. A TCP server on loopback echoed <code>ping</code>. The proxies each knew one destination, and both Go clients used the same listeners.</p>
+<figure class="route"><ol><li>Go <span>client</span></li><li>SOCKS5<span>127.0.0.1</span></li><li>CONNECT<span>connect.invalid:8080</span></li><li>TCP echo<span>service.invalid:9000</span></li></ol><figcaption>Both dialers use the same listeners. Each name exists only inside its designated proxy.</figcaption></figure>
+<p>The SOCKS5 server accepted only <code>connect.invalid:8080</code>. The HTTP proxy accepted only <code>service.invalid:9000</code>. A local DNS lookup for either name or a shortcut around a hop would fail the test. The shared servers use netproxy’s <code>ServeSOCKS5</code> and <code>HTTPHandler</code> for all clients.</p>
+<p>The first implementation uses <code>x/net/proxy</code> to reach the HTTP proxy. A GOST connector then performs CONNECT over that stream. This is a useful division of work if an application already controls its dialer. The <a href="https://github.com/shubolab/shubolab.github.io/blob/main/posts/go-proxy-libraries/lab/proxy_test.go#L132-L159">lab helper</a> named <code>viaCONNECT</code> initializes the connector, bounds the handshake and closes the socket on failure.</p>
+<pre tabindex="0"><code class="language-go">// x/net/proxy + go-gost/x
+dialA := viaCONNECT(socksDialer(t, first), secondHop)
+
+// netproxy
+dialB := netproxy.Chain(
+    netproxy.SOCKS5{Addr: first},
+    netproxy.HTTP{Addr: secondHop},
+).DialContext</code></pre>
+<p>Both clients read back <code>ping</code>. I printed <code>conn.RemoteAddr()</code>. The first implementation reported the local SOCKS5 listener. The second reported <code>service.invalid:9000</code>. Each piece of information is useful. I want the first address when debugging a socket on my laptop. A driver that uses the address for another dial may need the second.</p>
+<h2 id="pgx">Why did the query work but cancellation fail?</h2>
+<p>I replaced the echo service with PostgreSQL 14.18 and restricted the HTTP proxy to <code>db.invalid:5432</code>. Each test checked the result of a simple query, then used another session to wait for the worker to enter <code>PgSleep</code> in <code>pg_stat_activity</code>. Only then did it issue an explicit <code>CancelRequest</code>.</p>
+<p><a href="https://github.com/jackc/pgx/blob/v5.9.2/pgconn/pgconn.go#L1035-L1089">pgx v5.9.2</a> takes the original connection’s <code>RemoteAddr()</code> and calls the configured <code>DialFunc</code> again. That explains port 60528. With my first implementation, pgx sent the SOCKS5 listener’s address back through both proxies. The HTTP proxy refused the unexpected destination with a 502.</p>
+<p>To isolate that variable, I added a third case. I kept the x/net and GOST code and changed just the peer address that the connection reported to pgx. After a successful dial, the adapter wraps the stream like this.</p>
+<pre tabindex="0"><code class="language-go">type peerConn struct {
+    net.Conn
+    peer net.Addr
+}
+
+func (c peerConn) RemoteAddr() net.Addr { return c.peer }
+
+type tcpTarget string
+
+func (t tcpTarget) Network() string { return "tcp" }
+func (t tcpTarget) String() string  { return string(t) }</code></pre>
+<pre tabindex="0"><code class="language-go">// Inside DialFunc, after dial(ctx, network, addr) succeeds
+return peerConn{Conn: conn, peer: tcpTarget(addr)}, nil</code></pre>
+<table class="results">
+<thead>
+<tr>
+<th scope="col">Dialer used by pgx v5.9.2</th>
+<th scope="col">Last CONNECT target on cancel</th>
+<th scope="col">Outcome on the original connection</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">x/net + GOST as wired above</th>
+<td>SOCKS5 listener</td>
+<td>Cancel connection got 502. Query finished normally after about 3 s.</td>
+</tr>
+<tr>
+<th scope="row">Same chain with the wrapper</th>
+<td><code>db.invalid:5432</code></td>
+<td>PostgreSQL returned <code>57014</code> after about 5 ms.</td>
+</tr>
+<tr>
+<th scope="row">netproxy.Chain</th>
+<td><code>db.invalid:5432</code></td>
+<td>PostgreSQL returned <code>57014</code> after about 5 ms.</td>
+</tr>
+</tbody>
+</table>
+<p>These rounded times from one run distinguish a full sleep from early cancellation. <strong>The adapter fixed the existing chain for this test.</strong> The proxy’s destination policy produced the 502. For a project already using GOST I would check the adapter first. This small wrapper covers the interface used here. Applications relying on optional methods such as <code>CloseWrite</code> should forward them as needed.</p>
+<p>I also ran a separate query with a 250 ms client deadline. All three calls returned after about 252 ms. A timeout test alone would have missed the difference. My <a href="/posts/pgx-proxy-cancel/en/">earlier pgx investigation</a> explains why I check the database error on the original query.</p>
+<h2 id="dns">Where do DNS and TLS belong?</h2>
+<p>I configured <code>pgx.ConnConfig.LookupFunc</code> to return the database hostname unchanged. That prevents a local lookup of <code>db.invalid</code>. SOCKS5 resolves the HTTP proxy, then the HTTP proxy resolves the database. In a real deployment the second connection must also reach the backend handling the first query. A hostname alone cannot enforce that on a load balancer.</p>
+<p>This disposable PostgreSQL fixture disables TLS on loopback. For a real database I would keep the certificate hostname in the connection string and use a trusted CA with <code>sslmode=verify-full</code>. See the <a href="https://shubolab.github.io/netproxy/en/pgx/">pgx and pgxpool examples</a>. With <a href="https://shubolab.github.io/netproxy/en/databases/">Redis and MySQL</a>, even the point at which to start TLS differs between drivers.</p>
+<h2 id="modules">How many modules do these imports bring in?</h2>
+<table class="results">
+<thead>
+<tr>
+<th scope="col">Imports</th>
+<th scope="col">Version</th>
+<th scope="col">Non-standard modules</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">net/http</th>
+<td>Go 1.27.5</td>
+<td>0</td>
+</tr>
+<tr>
+<th scope="row">x/net/proxy</th>
+<td>v0.65.0</td>
+<td>1</td>
+</tr>
+<tr>
+<th scope="row">elazarl/goproxy</th>
+<td>v1.9.5</td>
+<td>3</td>
+</tr>
+<tr>
+<th scope="row">GOST HTTP connector</th>
+<td>x v0.34.2 + core v0.6.1</td>
+<td>19</td>
+</tr>
+<tr>
+<th scope="row">shubolab/netproxy</th>
+<td>v0.1.0</td>
+<td>1</td>
+</tr>
+<tr>
+<th scope="row">x/net + GOST</th>
+<td>Same pins</td>
+<td>20</td>
+</tr>
+</tbody>
+</table>
+<p>For each set of imports I used <code>go list -deps</code> and counted distinct module paths, including the library itself and excluding the standard library, test fixtures and pgx. The netproxy row imports only its root package, which uses the standard library. Adding the SSH adapter changes that count. The GOST row covers its HTTP connector and the core interfaces used here. <a href="https://gost.run/en/concepts/chain/">GOST as a whole</a> can also run as a separately configured forwarding service.</p>
+<p>The counts reflect the versions selected by one shared <code>go.mod</code>. They describe the dependency footprint for these imports. Throughput, latency and executable size would each require a separate measurement.</p>
+<h2 id="reproduce">Run the experiments</h2>
+<pre tabindex="0"><code class="language-sh">git clone https://github.com/shubolab/shubolab.github.io.git
+cd shubolab.github.io/posts/go-proxy-libraries/lab
+go test -count=1 -v ./...
+sh modules.sh</code></pre>
+<p>Without database settings the HTTP and TCP cases run and <code>TestPostgreSQL</code> skips. Follow the <a href="https://github.com/shubolab/shubolab.github.io/tree/main/posts/go-proxy-libraries/lab">lab instructions</a> for a disposable instance, or inspect the <a href="https://github.com/shubolab/shubolab.github.io/actions/workflows/proxy-lab.yml">PostgreSQL 17 run in GitHub Actions</a>.</p>
+<p>When I change a dialer now, I draw the connection that’s easiest to overlook. In this pgx test that’s the third CONNECT, the one made while a query is already running.</p>
+
+            <div class="post-end">
+              <a href="/">cd ~</a>
+              <a href="/#posts">ls ../posts/</a>
+              <a class="language" href="/posts/go-proxy-libraries/" hreflang="zh-CN" lang="zh-CN">中文原文</a>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <footer class="terminal-footer"><span>go-proxy-libraries.en.md</span><span>100%</span><span>(END)</span><a href="/">q: quit</a></footer>
+    </main>
+    <script>
+      const active = document.querySelector(".session.active");
+      const strip = active.parentElement;
+      strip.scrollLeft = Math.max(0, active.offsetLeft + active.offsetWidth - strip.clientWidth + 12);
+    </script>
+  </body>
+</html>

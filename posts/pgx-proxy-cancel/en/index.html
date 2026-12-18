@@ -59,6 +59,7 @@
         <a class="session" href="/posts/server-2025-wsl2-boot/"><span>5</span><strong>srv2025</strong><i>×</i></a>
         <a class="session" href="/posts/qnct-tahoe-hackintosh/"><span>6</span><strong>qnct-tahoe</strong><i>×</i></a>
         <a class="session active" href="/posts/pgx-proxy-cancel/en/" aria-current="page"><span>7</span><strong>pgx-cancel</strong><i>×</i></a>
+        <a class="session" href="/posts/go-proxy-libraries/en/"><span>8</span><strong>go-proxy</strong><i>×</i></a>
         <a class="new-session" href="/#posts" aria-label="All posts">+</a>
       </nav>
 
@@ -202,6 +203,8 @@ cfg.ConnConfig.LookupFunc = func(_ context.Context, host string) ([]string, erro
             <p>Override <code>LookupFunc</code> only when the proxy needs to resolve the database hostname. This passes the name through to the dialer. The <a href="https://shubolab.github.io/netproxy/en/pgx/">netproxy guide for pgx</a> covers pool setup and preserving the hostname for TLS.</p>
 
             <p>Next time I change a database dialer, I’ll check its <code>RemoteAddr()</code> and cancel a query I know has started. I would have missed this bug with just <code>SELECT 1</code> and a deadline test.</p>
+
+            <p>For the same two-hop route with two Go dialers, see <a href="/posts/go-proxy-libraries/en/#pgx">the proxy library comparison</a>.</p>
 
             <div class="post-end">
               <a href="/">cd ~</a>

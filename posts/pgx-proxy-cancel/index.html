@@ -54,6 +54,7 @@
         <a class="session" href="/posts/server-2025-wsl2-boot/"><span>5</span><strong>srv2025</strong><i>×</i></a>
         <a class="session" href="/posts/qnct-tahoe-hackintosh/"><span>6</span><strong>qnct-tahoe</strong><i>×</i></a>
         <a class="session active" href="/posts/pgx-proxy-cancel/" aria-current="page"><span>7</span><strong>pgx-cancel</strong><i>×</i></a>
+        <a class="session" href="/posts/go-proxy-libraries/"><span>8</span><strong>go-proxy</strong><i>×</i></a>
         <a class="new-session" href="/#posts" aria-label="全部文章">+</a>
       </nav>
 
@@ -197,6 +198,8 @@ cfg.ConnConfig.LookupFunc = func(_ context.Context, host string) ([]string, erro
             <p>只有需要代理解析数据库域名时，才覆盖 <code>LookupFunc</code>。这一步让 pgx 把名字原样交给拨号器。之后怎么创建连接池、保留 TLS 主机名，可以看 <a href="https://shubolab.github.io/netproxy/zh/pgx/">netproxy 的 pgx 接入指南</a>。</p>
 
             <p>以后再给数据库客户端换拨号器，我会先看它的 <code>RemoteAddr()</code>，再让它取消一条已经开始执行的查询。单看 <code>SELECT 1</code> 和一次准时返回的超时，很容易把这个问题漏掉。</p>
+
+            <p>同一条双跳链路换一个拨号器，取消请求会发往哪里？后续的<a href="/posts/go-proxy-libraries/#pgx">代理库对照实验</a>记录了两种接法的结果。</p>
 
             <div class="post-end">
               <a href="/">cd ~</a>

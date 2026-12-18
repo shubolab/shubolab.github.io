@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="实测 Go 标准库 net/http、x/net/proxy、elazarl/goproxy、go-gost 和 netproxy。对比 SOCKS5、HTTP CONNECT、多级代理、模块依赖和 pgx 查询取消。" />
+    <meta name="author" content="Shubo" />
+    <meta name="theme-color" content="#080b09" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="Go 代理库怎么选？从 HTTP 请求到 pgx 查询取消" />
+    <meta property="og:description" content="实测 Go 标准库 net/http、x/net/proxy、elazarl/goproxy、go-gost 和 netproxy。对比 SOCKS5、HTTP CONNECT、多级代理、模块依赖和 pgx 查询取消。" />
+    <meta property="og:url" content="https://shubolab.github.io/posts/go-proxy-libraries/" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="article:published_time" content="2026-12-18" />
+    <link rel="canonical" href="https://shubolab.github.io/posts/go-proxy-libraries/" />
+    <link rel="alternate" hreflang="zh-CN" href="https://shubolab.github.io/posts/go-proxy-libraries/" />
+    <link rel="alternate" hreflang="en" href="https://shubolab.github.io/posts/go-proxy-libraries/en/" />
+    <link rel="alternate" hreflang="x-default" href="https://shubolab.github.io/posts/go-proxy-libraries/" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/posts/go-proxy-libraries/article.css" />
+    <title>Go 代理库怎么选？从 HTTP 请求到 pgx 查询取消 — Shubo</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "Go 代理库怎么选？从 HTTP 请求到 pgx 查询取消",
+        "description": "实测 Go 标准库 net/http、x/net/proxy、elazarl/goproxy、go-gost 和 netproxy。对比 SOCKS5、HTTP CONNECT、多级代理、模块依赖和 pgx 查询取消。",
+        "author": {
+          "@type": "Person",
+          "name": "Shubo",
+          "url": "https://shubolab.github.io/"
+        },
+        "inLanguage": "zh-CN",
+        "mainEntityOfPage": "https://shubolab.github.io/posts/go-proxy-libraries/",
+        "url": "https://shubolab.github.io/posts/go-proxy-libraries/",
+        "datePublished": "2026-12-18"
+      }
+    </script>
+  </head>
+  <body>
+    <main class="terminal-window post-window comparison-post">
+      <header class="termux-header">
+        <a class="termux-brand" href="/"><span aria-hidden="true">$_</span><strong>Termux</strong></a>
+        <div class="termux-host">shubo@lab</div>
+        <a href="/#posts" class="termux-menu" aria-label="全部文章">⋮</a>
+      </header>
+
+      <nav class="session-strip" aria-label="终端会话">
+        <a class="session" href="/"><span>1</span><strong>~</strong><i>×</i></a>
+        <a class="session" href="/posts/ssh-alias-codex-routing/"><span>2</span><strong>ssh-alias</strong><i>×</i></a>
+        <a class="session" href="/posts/qq-pet-codex/"><span>3</span><strong>qq-pet</strong><i>×</i></a>
+        <a class="session" href="/posts/homelab-j1900/"><span>4</span><strong>homelab</strong><i>×</i></a>
+        <a class="session" href="/posts/server-2025-wsl2-boot/"><span>5</span><strong>srv2025</strong><i>×</i></a>
+        <a class="session" href="/posts/qnct-tahoe-hackintosh/"><span>6</span><strong>qnct-tahoe</strong><i>×</i></a>
+        <a class="session" href="/posts/pgx-proxy-cancel/"><span>7</span><strong>pgx-cancel</strong><i>×</i></a>
+        <a class="session active" href="/posts/go-proxy-libraries/" aria-current="page"><span>8</span><strong>go-proxy</strong><i>×</i></a>
+        <a class="new-session" href="/#posts" aria-label="全部文章">+</a>
+      </nav>
+
+      <div class="terminal-screen post-screen">
+        <div class="p10k-prompt post-command">
+          <div class="p10k-context"><span class="prompt-rail">╭─</span><span class="prompt-segment host">shubo@lab</span><span class="prompt-segment path">~/posts</span><span class="prompt-ok">✓</span></div>
+          <div class="p10k-command"><span>╰─❯</span><code>cat go-proxy-libraries.md | markdown-preview</code></div>
+        </div>
+
+        <article class="markdown-preview">
+          <header class="post-header">
+            <div class="post-label">POST / 007</div>
+            <h1>Go 代理库怎么选？从 HTTP 请求到 pgx 查询取消</h1>
+            <p class="post-deck">五种方案，两条代理链，三组 PostgreSQL 查询。发回来的四个字节一模一样，取消查询时用到的地址却不同。</p>
+            <div class="post-meta"><span><time datetime="2026-12-18">2026-12-18</time></span><span>Shubo</span><span>Go / Networking</span><a class="language" href="/posts/go-proxy-libraries/en/" hreflang="en" lang="en">English</a></div>
+          </header>
+
+          <div class="post-content">
+            <p>我把两套 Go 拨号器接到同一个 PostgreSQL 实例上，先执行 <code>SELECT 6 * 7</code>。两边都拿到了 42。换成 <code>pg_sleep(3)</code>，等数据库确定开始睡眠，再从客户端发取消请求，其中一边的 HTTP 代理突然收到了这样一条请求。</p>
+<pre tabindex="0"><code class="language-text">CONNECT 127.0.0.1:60528 HTTP/1.1</code></pre>
+<p>60528 是那次运行里 <strong>SOCKS5 代理自己监听的端口</strong>。为什么第二跳会被要求回头连第一跳？要回答这个问题，得先看调用方要从“代理库”手里拿到什么。</p>
+<aside class="post-note">我维护 <a href="https://github.com/shubolab/netproxy">netproxy</a>。下面列出用到的版本、各自适合做的事，以及给另一套方案补上十几行适配代码后的结果。<a href="https://github.com/shubolab/shubolab.github.io/tree/main/posts/go-proxy-libraries/lab">完整实验代码</a>可以独立运行。</aside>
+<h2 id="choose">先看调用方要什么</h2>
+<table class="results">
+<thead>
+<tr>
+<th scope="col">我正在做的事</th>
+<th scope="col">我会先用</th>
+<th scope="col">实验中实际检查了什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">让一个 Go HTTP 客户端经过代理访问 HTTPS</th>
+<td><a href="https://pkg.go.dev/net/http#Transport">net/http</a></td>
+<td>CONNECT 之后校验目标证书，读到 <code>hello over TLS</code></td>
+</tr>
+<tr>
+<th scope="row">让已有 TCP 客户端经过一台 SOCKS5</th>
+<td><a href="https://pkg.go.dev/golang.org/x/net/proxy">x/net/proxy</a></td>
+<td>给代理传域名，目标回显 <code>ping</code></td>
+</tr>
+<tr>
+<th scope="row">自己监听一个 HTTP 代理端口，按请求改头</th>
+<td><a href="https://github.com/elazarl/goproxy">elazarl/goproxy</a></td>
+<td>代理设置 <code>X-Lab</code>，目标回显这个值</td>
+</tr>
+<tr>
+<th scope="row">已有一条流，还要在上面做 CONNECT</th>
+<td><a href="https://github.com/go-gost/x/tree/v0.34.2/connector/http">go-gost/x</a></td>
+<td>在 TCP 和 SOCKS5 提供的两种流上分别完成 CONNECT</td>
+</tr>
+<tr>
+<th scope="row">把 SOCKS5、HTTP CONNECT 串成一个数据库拨号函数</th>
+<td><a href="https://shubolab.github.io/netproxy/zh/chain/">netproxy</a></td>
+<td>测试双跳 TCP 回显、目标地址和 pgx 取消</td>
+</tr>
+</tbody>
+</table>
+<p>只为了给 <code>http.Client</code> 设一台代理，我会停在第一行。标准库的 <code>Transport.Proxy</code> 可以接收 HTTP、HTTPS 或 SOCKS5 代理 URL。下面是实验中的关键两行，<code>origin</code> 是 <code>httptest.NewTLSServer</code>，克隆它的 Transport 可以保留测试证书的信任配置。</p>
+<pre tabindex="0"><code class="language-go">tr := origin.Client().Transport.(*http.Transport).Clone()
+tr.Proxy = http.ProxyURL(&amp;url.URL{Scheme: "http", Host: hop})</code></pre>
+<p>换成要维护一台正向代理，我更关心请求在哪里经过自己的代码。在 <a href="https://github.com/shubolab/shubolab.github.io/blob/main/posts/go-proxy-libraries/lab/proxy_test.go#L98-L119">goproxy 实验</a>里，我用 <code>OnRequest().DoFunc</code> 修改明文 HTTP 请求。目标返回了 <code>set by goproxy</code>。这个用例明确拒绝 CONNECT，避免把读写明文请求头和查看加密隧道里的内容混在一起。</p>
+<p>如果只是把只能配置 HTTP 代理的工具接到一台 SOCKS5 上，<a href="https://shubolab.github.io/netproxy/zh/http-to-socks5/">本地 HTTP 入口加 SOCKS5 拨号器</a>就够了。若是下载 Go 模块慢，应该看 <a href="https://go.dev/ref/mod#environment-variables">GOPROXY</a>，那是另一个问题。</p>
+<h2 id="chain">两套都能工作的双跳拨号器</h2>
+<p>第二个实验只发四个字节。我在回环地址上开一个 TCP 回显服务，给两层代理各一张只含一个地址的映射表。两个 Go 客户端共用这套监听器。</p>
+<figure class="route"><ol><li>Go <span>客户端</span></li><li>SOCKS5<span>127.0.0.1</span></li><li>CONNECT<span>connect.invalid:8080</span></li><li>回显服务<span>service.invalid:9000</span></li></ol><figcaption>两条拨号路径经过同一组监听器。域名仅在指定代理内有效。</figcaption></figure>
+<p>SOCKS5 只放行 <code>connect.invalid:8080</code>。HTTP 代理只放行 <code>service.invalid:9000</code>。在本机抢先解析第二跳，或是跳过任意一层，都无法读到回显。共享的测试服务端使用 netproxy 的 <code>ServeSOCKS5</code> 和 <code>HTTPHandler</code>。这个条件也适用于其他库的客户端。</p>
+<p>第一套写法用 <code>x/net/proxy</code> 建立 SOCKS5 连接，把返回的流交给 GOST 的 HTTP 连接器。它适合项目已有拨号逻辑、需要自行管理连接器的情况。下面的 <code>viaCONNECT</code> 是我写的<a href="https://github.com/shubolab/shubolab.github.io/blob/main/posts/go-proxy-libraries/lab/proxy_test.go#L132-L159">实验辅助函数</a>，负责初始化连接器、处理握手时限和清理出错的连接。</p>
+<pre tabindex="0"><code class="language-go">// x/net/proxy + go-gost/x
+dialA := viaCONNECT(socksDialer(t, first), secondHop)
+
+// netproxy
+dialB := netproxy.Chain(
+    netproxy.SOCKS5{Addr: first},
+    netproxy.HTTP{Addr: secondHop},
+).DialContext</code></pre>
+<p>两边都原样收到了 <code>ping</code>。再打印 <code>conn.RemoteAddr()</code>，第一种写法返回本机 SOCKS5 监听地址，第二种返回 <code>service.invalid:9000</code>。这两个答案各有用处。排查“本机连了哪个进程”时，第一跳很有用。驱动如果要拿这个地址重新拨号，就得考虑它想再次连到谁。</p>
+<h2 id="pgx">为什么 pgx 查得到 42，却取消不了查询？</h2>
+<p>我把回显服务换成 PostgreSQL 14.18，HTTP 代理只允许访问 <code>db.invalid:5432</code>。每个用例先验证查询结果，然后通过另一条连接从 <code>pg_stat_activity</code> 确认后端正在等待 <code>PgSleep</code>，最后显式调用 <code>CancelRequest</code>。</p>
+<p><a href="https://github.com/jackc/pgx/blob/v5.9.2/pgconn/pgconn.go#L1035-L1089">pgx v5.9.2 的实现</a>会取出原连接的 <code>RemoteAddr()</code>，再次调用配置好的 <code>DialFunc</code>。这解释了开头的端口。第一种写法把 SOCKS5 监听地址交给了 pgx，新的拨号又走了一遍两层代理。最后一跳收到白名单以外的地址，返回 502。</p>
+<p>我加了第三组，只改 x/net + GOST 交给驱动的地址。在拨号成功之后，用下面这个结构包住连接，让 <code>RemoteAddr()</code> 报告驱动原先请求的目标。</p>
+<pre tabindex="0"><code class="language-go">type peerConn struct {
+    net.Conn
+    peer net.Addr
+}
+
+func (c peerConn) RemoteAddr() net.Addr { return c.peer }
+
+type tcpTarget string
+
+func (t tcpTarget) Network() string { return "tcp" }
+func (t tcpTarget) String() string  { return string(t) }</code></pre>
+<pre tabindex="0"><code class="language-go">// Inside DialFunc, after dial(ctx, network, addr) succeeds
+return peerConn{Conn: conn, peer: tcpTarget(addr)}, nil</code></pre>
+<table class="results">
+<thead>
+<tr>
+<th scope="col">pgx v5.9.2 的拨号器</th>
+<th scope="col">取消时最后一跳收到的地址</th>
+<th scope="col">原查询的结局</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">x/net + GOST 原样组合</th>
+<td>SOCKS5 监听地址</td>
+<td>取消连接收到 502，原查询正常跑完，约 3 秒</td>
+</tr>
+<tr>
+<th scope="row">同一组合加上面的包装</th>
+<td><code>db.invalid:5432</code></td>
+<td>PostgreSQL 返回 <code>57014</code>，约 5 毫秒</td>
+</tr>
+<tr>
+<th scope="row">netproxy.Chain</th>
+<td><code>db.invalid:5432</code></td>
+<td>PostgreSQL 返回 <code>57014</code>，约 5 毫秒</td>
+</tr>
+</tbody>
+</table>
+<p>这是同一轮实验的近似时间，只用于区分睡满三秒和提前取消。<strong>给现有组合加一层地址适配就解决了这个用例。</strong> 502 来自测试代理的访问规则。已有稳定 GOST 集成的项目，可以先修正适配层。这个小包装只覆盖本实验需要的接口，像 <code>CloseWrite</code> 这样的可选方法还要按应用需求转发。</p>
+<p>我还单独设了 250 毫秒客户端超时。三组都在约 252 毫秒后返回。只测超时就会漏掉上面的差异。<a href="/posts/pgx-proxy-cancel/">上一篇的取消实验</a>解释了为什么要回到原查询上检查数据库错误码。</p>
+<h2 id="dns">域名由谁解析，TLS 由谁校验？</h2>
+<p>这次测试里，我把 <code>pgx.ConnConfig.LookupFunc</code> 配成原样返回数据库名，避免本机先查 <code>db.invalid</code>。SOCKS5 负责解析 HTTP 代理名，HTTP 代理负责解析数据库名。真实部署中还要保证两次数据库连接落到同一后端。保留主机名无法约束负载均衡器。</p>
+<p>临时 PostgreSQL 测试只在本机回环地址上关闭了 TLS。接生产库时保留证书里的主机名，并使用受信任的 CA 和 <code>sslmode=verify-full</code>。这里有<a href="https://shubolab.github.io/netproxy/zh/pgx/">单连接与 pgxpool 两种配置</a>。如果用的是 Redis 或 MySQL，<a href="https://shubolab.github.io/netproxy/zh/databases/">握手发生的位置也不一样</a>。</p>
+<h2 id="modules">这些写法会带进多少依赖？</h2>
+<table class="results">
+<thead>
+<tr>
+<th scope="col">导入范围</th>
+<th scope="col">版本</th>
+<th scope="col">非标准库模块数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">net/http</th>
+<td>Go 1.27.5</td>
+<td>0</td>
+</tr>
+<tr>
+<th scope="row">x/net/proxy</th>
+<td>v0.65.0</td>
+<td>1</td>
+</tr>
+<tr>
+<th scope="row">elazarl/goproxy</th>
+<td>v1.9.5</td>
+<td>3</td>
+</tr>
+<tr>
+<th scope="row">GOST HTTP connector</th>
+<td>x v0.34.2 + core v0.6.1</td>
+<td>19</td>
+</tr>
+<tr>
+<th scope="row">shubolab/netproxy</th>
+<td>v0.1.0</td>
+<td>1</td>
+</tr>
+<tr>
+<th scope="row">x/net + GOST</th>
+<td>同上</td>
+<td>20</td>
+</tr>
+</tbody>
+</table>
+<p>我的统计范围是每种写法用到的导入路径。用 <code>go list -deps</code> 找出参与编译的包，按模块路径去重，包含库本身，排除标准库、测试支架和 pgx。netproxy 这一行只导入根包，它本身使用标准库，额外导入 SSH 适配器时数字会变化。GOST 这一行只测 HTTP 连接器和使用到的 core 接口。<a href="https://gost.run/en/concepts/chain/">完整的 GOST</a>还有独立运行和配置转发链的用途。</p>
+<p>这些数字使用同一个 <code>go.mod</code> 选出来的版本。它们能帮助评估引入的依赖范围，无法单独推断吞吐量、延迟或二进制大小。</p>
+<h2 id="reproduce">自己跑一遍</h2>
+<pre tabindex="0"><code class="language-sh">git clone https://github.com/shubolab/shubolab.github.io.git
+cd shubolab.github.io/posts/go-proxy-libraries/lab
+go test -count=1 -v ./...
+sh modules.sh</code></pre>
+<p>不设置数据库环境变量时，HTTP 和 TCP 用例会运行，<code>TestPostgreSQL</code> 会跳过。要复现三组取消行为，按<a href="https://github.com/shubolab/shubolab.github.io/tree/main/posts/go-proxy-libraries/lab">实验说明</a>准备临时 PostgreSQL，也可以看 <a href="https://github.com/shubolab/shubolab.github.io/actions/workflows/proxy-lab.yml">GitHub Actions 的 PostgreSQL 17 测试</a>。</p>
+<p>如果现在给一个已有项目换代理，我会先把最容易遗漏的那条连接画出来。对 pgx 来说，是取消一条已经在跑的 SQL 时，第三次 CONNECT 发去了哪里。</p>
+
+            <div class="post-end">
+              <a href="/">cd ~</a>
+              <a href="/#posts">ls ../posts/</a>
+              <a class="language" href="/posts/go-proxy-libraries/en/" hreflang="en" lang="en">English</a>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <footer class="terminal-footer"><span>go-proxy-libraries.md</span><span>100%</span><span>(END)</span><a href="/">q: quit</a></footer>
+    </main>
+    <script>
+      const active = document.querySelector(".session.active");
+      const strip = active.parentElement;
+      strip.scrollLeft = Math.max(0, active.offsetLeft + active.offsetWidth - strip.clientWidth + 12);
+    </script>
+  </body>
+</html>

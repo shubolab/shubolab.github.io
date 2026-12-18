@@ -1,0 +1,37 @@
+.comparison-post .post-command code,
+.comparison-post .markdown-preview { overflow-wrap: anywhere; }
+.comparison-post h1, .comparison-post h2 { text-wrap: balance; }
+.comparison-post .post-meta { align-items: center; gap: 6px 16px; color: #a0ada3; }
+.comparison-post .post-label { color: #a0ada3; }
+.comparison-post .language { color: var(--green); border-bottom: 1px dotted currentColor; font: 13px/1.5 var(--mono); }
+.comparison-post h2 { scroll-margin-top: 98px; }
+.comparison-post .post-content pre { white-space: pre; }
+.comparison-post .post-content pre code { font: inherit; }
+.comparison-post :is(p,td,th) code { font: .91em var(--mono); color: #e2ebe2; }
+.comparison-post .post-end { flex-wrap: wrap; }
+.results { width: 100%; border-collapse: collapse; margin: 26px 0; color: #c5cbc5; font-size: 15px; line-height: 1.55; }
+.results :is(th,td) { padding: 13px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.results thead { color: var(--blue); background: #0b100e; font: 13px/1.5 var(--mono); }
+.results th { font-weight: 500; }
+.results tbody th { color: var(--fg); }
+.results td { font-variant-numeric: tabular-nums; }
+.results :is(td,th):first-child { width: 32%; }
+.results tbody tr:hover { background: #141c17; }
+#modules + .results :last-child { text-align: right; }
+#modules + .results td:last-child { color: var(--green); font-family: var(--mono); }
+.route ol { display: flex; align-items: flex-start; justify-content: space-evenly; gap: 15px; padding: 14px 4px; list-style: none; margin: 0; }
+.route li { color: var(--green); font: bold 14px/1.6 var(--mono); position: relative; text-align: center; }
+.route li + li::before { content: "→"; position: absolute; right: 100%; margin-right: 9px; color: var(--blue); }
+.route li span { display: block; color: #c5cbc5; font: 12px/1.5 var(--mono); }
+.comparison-post .route figcaption { color: #9aaa9e; }
+@media (max-width: 860px) {
+  .route ol { flex-direction: column; align-items: stretch; padding: 8px; gap: 21px; }
+  .route li + li::before { content: "↓"; left: 50%; right: auto; top: -21px; transform: translateX(-50%); }
+}
+@media (max-width: 620px) {
+  .comparison-post .post-content pre { padding: 12px; font-size: 12px; }
+  .comparison-post .terminal-footer { gap: 6px; }
+  .results { font-size: 13px; }
+  .results :is(th,td) { padding: 9px 5px; }
+  .results thead { font-size: 12px; }
+}
