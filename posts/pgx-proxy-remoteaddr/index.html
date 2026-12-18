@@ -163,6 +163,7 @@
 </tbody>
 </table>
 <p><a href="https://www.postgresql.org/docs/17/errcodes-appendix.html">57014 表示 query_canceled</a>。实验关闭了数据库的 <code>statement_timeout</code>，在确认已经运行的查询上主动取消，再<a href="https://github.com/shubolab/shubolab.github.io/blob/main/posts/pgx-proxy-remoteaddr/lab/pgx_test.go#L92-L133">检查原查询的错误</a>。单独看到 <a href="https://pkg.go.dev/github.com/jackc/pgx/v5/pgconn#PgConn.CancelRequest">CancelRequest 返回 nil</a>，还不足以证明 SQL 已经停下。这组实验也没有用耗时给库排名。</p>
+<p>用 netproxy v0.1.0 在 <a href="https://github.com/shubolab/shubolab.github.io/actions/runs/50247032719">PostgreSQL 17 上复现这 24 组用例</a>后，我只把 netproxy 依赖换成 <a href="https://pkg.go.dev/github.com/shubolab/netproxy@v0.1.1#example-Chain-RemoteAddr">v0.1.1</a>，在本机 PostgreSQL 14.18 上又跑了一遍。结果一致，8 组取消请求被代理拒绝，其余 16 组的原查询都返回了 <code>57014</code>。</p>
 <h2 id="adapter">只在 pgx 接收连接的地方保留目标地址</h2>
 <p>排查 TCP 连接时，我也想知道自己实际连了哪一台代理。所以我保留原拨号器，把包装放在最外层，等所有代理握手都完成再交给 pgx。这样其他调用者照旧能看到套接字对端。</p>
 <pre tabindex="0"><code class="language-go">func preserveTarget(dial pgconn.DialFunc) pgconn.DialFunc {

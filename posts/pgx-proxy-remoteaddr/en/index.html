@@ -168,6 +168,7 @@
 </tbody>
 </table>
 <p><a href="https://www.postgresql.org/docs/17/errcodes-appendix.html">57014 means query_canceled</a>. I disabled <code>statement_timeout</code>, canceled a query known to be running and <a href="https://github.com/shubolab/shubolab.github.io/blob/main/posts/pgx-proxy-remoteaddr/lab/pgx_test.go#L92-L133">checked the worker’s error</a>. A <a href="https://pkg.go.dev/github.com/jackc/pgx/v5/pgconn#PgConn.CancelRequest">nil return from CancelRequest</a> alone cannot confirm that the query stopped. These tests say nothing about the relative speed of the dialers.</p>
+<p>The <a href="https://github.com/shubolab/shubolab.github.io/actions/runs/50247032719">PostgreSQL 17 run</a> reproduced all 24 cases with netproxy v0.1.0. I then switched just the netproxy dependency to <a href="https://pkg.go.dev/github.com/shubolab/netproxy@v0.1.1#example-Chain-RemoteAddr">v0.1.1</a> and repeated the experiment locally on PostgreSQL 14.18. The same eight cancellation attempts were refused, and the other sixteen queries returned <code>57014</code>.</p>
 <h2 id="adapter">Preserve the target where pgx receives the connection</h2>
 <p>For TCP diagnostics I still want to know which local proxy I reached. I kept the original dialer and wrapped the finished tunnel just before handing it to pgx. Other callers can still see the underlying peer.</p>
 <pre tabindex="0"><code class="language-go">func preserveTarget(dial pgconn.DialFunc) pgconn.DialFunc {
