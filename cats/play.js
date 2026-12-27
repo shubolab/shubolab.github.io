@@ -60,24 +60,31 @@ function layout() {
     return;
   }
   stage.style.visibility = '';
-  size = Math.min(250, Math.max(136, width * .187), width * .365, floor * 1.08);
+  size = Math.min(250, Math.max(136, width * .187), width * .34, floor * 1.08);
   ceiling = .48 * size;
   stage.style.setProperty('--cat-size', size + 'px');
-  // Keep both feet on screen after a rotation or when the software keyboard opens.
+  let opening;
   if (!routine) {
-    const center = width > 900 ? width * .76 : width * .5;
-    const gap = Math.min(size * .86, center - size * .5, width - center - size * .5);
+    // On narrow screens start above the profile card, clear of the article titles.
+    const card = document.querySelector('.neofetch-output').getBoundingClientRect();
+    const ledgeY = card.height ? card.top - top : 146 - scrollY;
+    const perch = width < 900 && ledgeY >= ceiling && ledgeY <= floor;
+    const center = perch ? Math.max(width * .62, width - size * 1.36) : width * .76;
+    const x = clamp(center, size * .83, width - size * .83);
+    const gap = Math.min(size * .86, x - size * .5, width - x - size * .5);
+    opening = { x: perch ? Math.min(width - size * .81, width * .77) : x, y: perch ? ledgeY : floor };
     cats.forEach((cat, i) => {
-      Object.assign(cat, { x: center + (i ? gap : -gap), y: floor, dir: i ? -1 : 1, pose: 29 });
+      Object.assign(cat, { x: x + (i ? gap : -gap), y: opening.y, dir: i ? -1 : 1, pose: 29 });
     });
   } else {
+    // Keep both feet on screen after a rotation or when the software keyboard opens.
     for (const cat of cats) {
       cat.x = clamp(cat.x * width / oldWidth, size * .5, width - size * .5);
       cat.y = clamp(cat.y, ceiling, floor);
     }
     giveSpace(...ordered());
   }
-  startScene();
+  startScene(opening);
   resume();
 }
 
