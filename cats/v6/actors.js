@@ -213,13 +213,20 @@ export async function models(canvases, onLoss) {
   const draw = await Promise.all(
     ['x', 'y'].map(async (id, i) => {
       const url = new URL('./' + id + '.bin', import.meta.url);
+      // A slow connection can keep playing the preview for the entire download.
       async function get() {
-        const res = await fetch(url, { signal: AbortSignal.timeout?.(20000) });
-        if (!res.ok) throw Error('Failed to fetch ' + id);
-        const stream = res.body.pipeThrough(new DecompressionStream('gzip'));
+        const res = await fetch(url, { signal: AbortSignal.timeout?.(50000) });
+        if (!res.ok) throw Error(id + ' model: HTTP ' + res.status);
+        const data = await res.arrayBuffer();
+        const magic = new Uint8Array(data, 0, 2);
+        if (magic[0] !== 31 || magic[1] !== 139) return data;
+        const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'));
         return new Response(stream).arrayBuffer();
       }
-      const buffer = await get().catch(get);
+      const buffer = await get().catch(async (err) => {
+        console.warn('Retrying cat model ' + id, err);
+        return get();
+      });
       return outfit(contexts[i], id, buffer);
     }),
   );

@@ -37,10 +37,11 @@ function canvases() {
 
 async function sprites(tiles, small = false) {
   // Pre-rendered from the same two rigs, never mirror their markings.
+  const pair = small ? (await import('./preview.js')).default : null;
   return Promise.all(
     tiles.map(async (tile, i) => {
       const image = new Image();
-      image.src = new URL((i ? './y' : './x') + (small ? '-small' : '') + '.webp', import.meta.url);
+      image.src = pair ? pair[i] : new URL(i ? './y.webp' : './x.webp', import.meta.url);
       await image.decode();
       const w = image.width / 13,
         h = image.height / 8;
@@ -82,7 +83,7 @@ async function prepare() {
       firstPaint = paints;
       if (!actors) show(small, paints, 'preview');
     })
-    .catch(() => {});
+    .catch((err) => console.warn('Cat preview unavailable', err));
   async function fallback() {
     const tiles = canvases();
     try {
@@ -98,7 +99,7 @@ async function prepare() {
   }
   try {
     const tiles = canvases();
-    const { models } = await import('./actors.js?rev=2');
+    const { models } = await import('./actors.js?rev=3');
     const paints = await models(tiles, () => {
       if (lost) return;
       lost = true;
@@ -110,7 +111,8 @@ async function prepare() {
       }
     });
     show(tiles, paints, '3d');
-  } catch {
+  } catch (err) {
+    console.warn('Switching to the eight-direction animation', err);
     await fallback();
   }
 }
