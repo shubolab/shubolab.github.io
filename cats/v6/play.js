@@ -35,46 +35,84 @@ function canvases() {
   });
 }
 
-async function sprites(tiles) {
+async function sprites(tiles, small = false) {
   // Pre-rendered from the same two rigs, never mirror their markings.
   return Promise.all(
     tiles.map(async (tile, i) => {
       const image = new Image();
-      image.src = new URL(i ? './y.webp' : './x.webp', import.meta.url);
+      image.src = new URL((i ? './y' : './x') + (small ? '-small' : '') + '.webp', import.meta.url);
       await image.decode();
+      const w = image.width / 13,
+        h = image.height / 8;
       const ctx = tile.getContext('2d');
       return (d) => {
         const row = ((Math.round(d.yaw / 45) % 8) + 8) % 8;
         const col = d.speed < 0.065 ? 12 : Math.floor(12 * d.phase) % 12;
         ctx.clearRect(0, 0, tile.width, tile.height);
-        ctx.drawImage(image, col * 260, row * 210, 260, 210, 0, 0, tile.width, tile.height);
+        ctx.drawImage(image, col * w, row * h, w, h, 0, 0, tile.width, tile.height);
       };
     }),
   );
 }
 
-async function prepare(flat = false) {
-  const tiles = canvases();
-  let paints;
-  if (!flat) {
-    try {
-      const { models } = await import('./actors.js');
-      paints = await models(tiles, () => {
-        if (actors?.tiles === tiles) {
-          actors = null;
-          cancelAnimationFrame(request);
-          loading = prepare(true);
-          if (enabled) enable(true);
-        }
-      });
-    } catch (e) {
-      console.warn('Using the eight-direction cat animation.', e);
-      return prepare(true);
-    }
-  } else paints = await sprites(tiles);
+// Whichever renderer is ready first starts the same timeline. Upgrading
+// must not reposition the cats, replay the opening or cancel a visitor's call.
+function show(tiles, paints, mode) {
+  if (actors) {
+    tiles.forEach((tile, i) => {
+      const last = actors.tiles[i];
+      tile.width = last.width;
+      tile.height = last.height;
+      tile.style.width = last.style.width;
+    });
+  }
+  actors = { tiles, paints };
   stage.replaceChildren(...tiles);
-  stage.dataset.mode = flat ? 'atlas' : '3d';
-  return { tiles, paints };
+  stage.dataset.mode = mode;
+  if (!enabled) return;
+  if (scene && !paused) paint();
+  layout();
+}
+async function prepare() {
+  let lost = false,
+    firstPaint;
+  const small = canvases();
+  const preview = sprites(small, true)
+    .then((paints) => {
+      firstPaint = paints;
+      if (!actors) show(small, paints, 'preview');
+    })
+    .catch(() => {});
+  async function fallback() {
+    const tiles = canvases();
+    try {
+      show(tiles, await sprites(tiles), 'atlas');
+    } catch {
+      await preview;
+      if (!actors) {
+        loading = null;
+        enable(false);
+        toggle.title = '猫咪加载失败，点击重试';
+      }
+    }
+  }
+  try {
+    const tiles = canvases();
+    const { models } = await import('./actors.js?rev=2');
+    const paints = await models(tiles, () => {
+      if (lost) return;
+      lost = true;
+      if (actors?.tiles === tiles) {
+        cancelAnimationFrame(request);
+        actors = null;
+        if (firstPaint) show(small, firstPaint, 'preview');
+        fallback();
+      }
+    });
+    show(tiles, paints, '3d');
+  } catch {
+    await fallback();
+  }
 }
 
 function regions() {
@@ -242,7 +280,7 @@ function layout() {
   resume();
 }
 
-async function enable(on) {
+function enable(on) {
   enabled = on;
   toggle.setAttribute('aria-pressed', String(on));
   toggle.title = on ? '让小米和一一休息' : '叫小米和一一来玩';
@@ -253,15 +291,7 @@ async function enable(on) {
     return;
   }
   loading ??= prepare();
-  try {
-    actors = await loading;
-  } catch (e) {
-    loading = null;
-    enable(false);
-    toggle.title = '猫咪加载失败，点击重试';
-    return;
-  }
-  if (enabled) layout();
+  if (actors) layout();
 }
 
 function call(x, y) {

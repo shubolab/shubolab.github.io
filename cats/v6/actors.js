@@ -212,12 +212,15 @@ export async function models(canvases, onLoss) {
   if (contexts.some((c) => !c) || !window.DecompressionStream) throw Error('No 3D support');
   const draw = await Promise.all(
     ['x', 'y'].map(async (id, i) => {
-      const res = await fetch(new URL('./' + id + '.cat', import.meta.url), {
-        signal: AbortSignal.timeout?.(25000),
-      });
-      if (!res.ok) throw Error('Failed to fetch ' + id);
-      const stream = res.body.pipeThrough(new DecompressionStream('gzip'));
-      return outfit(contexts[i], id, await new Response(stream).arrayBuffer());
+      const url = new URL('./' + id + '.bin', import.meta.url);
+      async function get() {
+        const res = await fetch(url, { signal: AbortSignal.timeout?.(20000) });
+        if (!res.ok) throw Error('Failed to fetch ' + id);
+        const stream = res.body.pipeThrough(new DecompressionStream('gzip'));
+        return new Response(stream).arrayBuffer();
+      }
+      const buffer = await get().catch(get);
+      return outfit(contexts[i], id, buffer);
     }),
   );
   canvases.forEach((c) => c.addEventListener('webglcontextlost', onLoss, { once: true }));
