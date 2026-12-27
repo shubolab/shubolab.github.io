@@ -56,16 +56,19 @@ button, input { font: inherit; }
   pointer-events: none;
   user-select: none;
   contain: strict;
+  transition: opacity .16s;
 }
-.cat-stage canvas, .cat-stage .heart {
+.cat-stage canvas {
   position: absolute;
   top: 0;
   left: 0;
   will-change: transform;
+  height: auto;
+  filter: drop-shadow(0 4px 4px #0009);
 }
-.cat-stage canvas { width: var(--cat-size); height: auto; }
-.cat-stage .heart { color: #ff837b; font: bold calc(var(--cat-size) * .085)/1 var(--mono); }
-.termux-app:has(.terminal-buffer a:is(:hover, :focus-visible)) ~ .cat-stage { opacity: .18; }
+.cat-stage.scrolling,
+.cat-stage.reading,
+.termux-app:has(.terminal-buffer :is(a, button):is(:hover, :focus-visible)) ~ .cat-stage { opacity: .16; }
 
 .session-strip {
   position: sticky;
