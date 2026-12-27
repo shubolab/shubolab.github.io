@@ -11,11 +11,11 @@ let bootIsStreaming = false;
 
 const commandNames = [
   'help', 'neofetch', 'whoami', 'pwd', 'ls', 'ls posts', 'cat about.md', 'cat contact.txt',
-  'gh profile', 'open 1', 'open 2', 'open 3', 'open 4', 'open 5', 'open 6', 'open 7', 'open 8', 'clear', 'reset', 'history', 'date', 'sudo'
+  'cats', 'cats off', 'gh profile', 'open 1', 'open 2', 'open 3', 'open 4', 'open 5', 'open 6', 'open 7', 'open 8', 'clear', 'reset', 'history', 'date', 'sudo'
 ];
 
 const responses = {
-  help: 'help             show commands\nneofetch         show profile\nwhoami           print user\npwd              print working directory\nls posts         list published posts\ncat about.md     show about\ncat contact.txt  show contact\ngh profile       open profile source\nopen 1           open SSH alias post\nopen 2           open QQ pet post\nopen 3           open homelab post\nopen 4           open Codex desktop post\nopen 5           open QNCT Tahoe post\nopen 6           open pgx proxy cancellation post\nopen 7           compare Go proxy libraries\nopen 8           trace pgx CancelRequest through proxies\nclear            clear screen\nreset            restore initial screen',
+  help: 'help             show commands\nneofetch         show profile\nwhoami           print user\npwd              print working directory\nls posts         list published posts\ncat about.md     show about\ncat contact.txt  show contact\ncats             call Xiaomi and Yiyi to play\ncats off         hide both cats\ngh profile       open profile source\nopen 1           open SSH alias post\nopen 2           open QQ pet post\nopen 3           open homelab post\nopen 4           open Codex desktop post\nopen 5           open QNCT Tahoe post\nopen 6           open pgx proxy cancellation post\nopen 7           compare Go proxy libraries\nopen 8           trace pgx CancelRequest through proxies\nclear            clear screen\nreset            restore initial screen',
   neofetch: 'shubo@lab\n--------------------\nProfile:   Shubo\nFocus:     LLM Application Development\nSecurity:  Cybersecurity\nLanguages: Python, Go\nShell:     zsh + Powerlevel10k\nSessions:  9\nPosts:     8\nGitHub:    shubolab',
   whoami: 'Shubo — LLM application development / Cybersecurity',
   pwd: '/home/shubo',
@@ -177,6 +177,12 @@ function runCommand(rawCommand) {
   }
   if (command === 'open 6') {
     window.location.href = '/posts/pgx-proxy-cancel/';
+    return;
+  }
+  if (command === 'cats' || command === 'cats off') {
+    const toggle = document.querySelector('#cat-toggle');
+    if (toggle.hidden) addEntry(command, 'cats: unavailable', true);
+    else toggle.dispatchEvent(new CustomEvent('cats', { detail: command === 'cats' }));
     return;
   }
   if (command === 'gh profile') {

@@ -16,7 +16,18 @@
       <header class="termux-header">
         <div class="termux-brand"><span aria-hidden="true">$_</span><strong>Termux</strong></div>
         <div class="termux-host">shubo@lab</div>
-        <button class="termux-menu" type="button" aria-label="菜单">⋮</button>
+        <div class="termux-tools">
+          <button type="button" id="cat-toggle" aria-label="小米和一一" aria-pressed="false" hidden>
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
+              <ellipse cx="4" cy="10" rx="2.2" ry="3.2" transform="rotate(-24 4 10)"/>
+              <ellipse cx="9" cy="5.7" rx="2.3" ry="3.4" transform="rotate(-9 9 5.7)"/>
+              <ellipse cx="15" cy="5.7" rx="2.3" ry="3.4" transform="rotate(9 15 5.7)"/>
+              <ellipse cx="20" cy="10" rx="2.2" ry="3.2" transform="rotate(24 20 10)"/>
+              <path d="M4.7 18c0-2.1 2.2-3.8 3.6-5.7a4.6 4.6 0 0 1 7.4 0c1.4 1.9 3.6 3.6 3.6 5.7 0 2.4-2.1 3.6-4.3 3L12 20.2l-3 .8c-2.2.6-4.3-.6-4.3-3Z"/>
+            </svg>
+          </button>
+          <button class="termux-menu" type="button" aria-label="菜单">⋮</button>
+        </div>
       </header>
 
       <nav class="session-strip" aria-label="终端会话">
@@ -148,5 +159,6 @@ GITHUB  <a href="https://github.com/shubolab" target="_blank" rel="noreferrer">g
       </div>
     </main>
     <script src="/script.js"></script>
+    <script type="module" src="/cats/play.js"></script>
   </body>
 </html>

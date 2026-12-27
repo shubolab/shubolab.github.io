@@ -43,6 +43,30 @@ button, input { font: inherit; }
 .termux-host { color: #b5bbb5; font-size: 12px; }
 .termux-menu { justify-self: end; width: 34px; border: 0; background: transparent; color: #d8dcd8; cursor: pointer; font-size: 21px; }
 
+.termux-tools { display: flex; justify-self: end; align-items: center; }
+#cat-toggle { width: 40px; height: 40px; padding: 0; border: 0; background: none; color: #959d95; cursor: pointer; }
+#cat-toggle svg { vertical-align: middle; }
+#cat-toggle[aria-pressed="true"] { color: var(--green); }
+#cat-toggle:hover { color: #fff; }
+.cat-stage {
+  position: fixed;
+  z-index: 8;
+  inset-inline: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  contain: strict;
+}
+.cat-stage canvas, .cat-stage .heart {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+.cat-stage canvas { width: var(--cat-size); height: auto; }
+.cat-stage .heart { color: #ff837b; font: bold calc(var(--cat-size) * .085)/1 var(--mono); }
+.termux-app:has(.terminal-buffer a:is(:hover, :focus-visible)) ~ .cat-stage { opacity: .18; }
+
 .session-strip {
   position: sticky;
   top: 46px;
